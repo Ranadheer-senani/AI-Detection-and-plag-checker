@@ -1,0 +1,1418 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Local Text Checker — AI detection &amp; plagiarism</title>
+<style>
+  :root{
+    --bg:#0a0f1e; --bg2:#070b16; --panel:#111a2e; --panel2:#0d1526;
+    --text:#e9edf9; --muted:#94a1bf; --line:#22304d; --line2:#2c3d5f;
+    --accent:#5eead4; --accent2:#a78bfa; --good:#34d399; --warn:#fbbf24;
+    --bad:#fb7185; --mark:rgba(251,191,36,.28); --radius:12px;
+    --shadow:0 1px 2px rgba(0,0,0,.22);
+  }
+  [data-theme="light"]{
+    --bg:#f4f6fb; --bg2:#eaeef7; --panel:#ffffff; --panel2:#f7f9fd;
+    --text:#0f172a; --muted:#5b6b8c; --line:#dde4f0; --line2:#c9d4e6;
+    --accent:#0d9488; --accent2:#7c3aed; --good:#059669; --warn:#b45309;
+    --bad:#e11d48; --mark:rgba(250,204,21,.45); --shadow:0 1px 2px rgba(15,23,42,.06);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background: var(--bg);
+    color:var(--text);
+    font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:1120px;margin:0 auto;padding:26px 20px 70px}
+  header.top{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+  .brand h1{font-size:clamp(21px,3vw,29px);line-height:1.15;margin:0 0 6px;letter-spacing:-.02em}
+  .brand h1 span{color:var(--accent)}
+  .brand p{margin:0;color:var(--muted);font-size:13.5px}
+  .badge{
+    display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line2);
+    background:var(--panel);border-radius:999px;padding:7px 13px;font-size:12.5px;color:var(--muted);
+    white-space:nowrap;
+  }
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--good);box-shadow:0 0 0 4px rgba(52,211,153,.15)}
+  .tabs{display:flex;gap:6px;border-bottom:1px solid var(--line);margin:8px 0 22px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+  .tabs::-webkit-scrollbar{display:none}
+  .tab{
+    appearance:none;background:none;border:0;color:var(--muted);font:inherit;font-weight:600;
+    padding:12px 14px;cursor:pointer;position:relative;white-space:nowrap;border-radius:8px 8px 0 0;
+  }
+  .tab:hover{color:var(--text);background:rgba(127,127,127,.06)}
+  .tab[aria-selected="true"]{color:var(--text)}
+  .tab[aria-selected="true"]::after{
+    content:"";position:absolute;left:10px;right:10px;bottom:0;height:2px;border-radius:2px;
+    background:var(--accent);
+  }
+  .tab .k{font-size:11px;color:var(--muted);border:1px solid var(--line2);border-radius:6px;padding:1px 5px;margin-left:7px}
+  .card{
+    background:var(--panel);
+    border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);
+    padding:18px;margin-bottom:16px;
+  }
+  .card h2{font-size:15px;margin:0 0 4px;letter-spacing:-.01em}
+  .card .sub{color:var(--muted);font-size:12.5px;margin:0 0 14px}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .spread{justify-content:space-between}
+  .muted{color:var(--muted)}
+  .small{font-size:12px}
+  .mono{font-variant-numeric:tabular-nums;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  textarea{
+    width:100%;min-height:190px;resize:vertical;color:var(--text);background:var(--bg2);
+    border:1px solid var(--line);border-radius:11px;padding:13px 14px;font:inherit;line-height:1.6;
+    outline:none;transition:border-color .15s, box-shadow .15s;
+  }
+  textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(94,234,212,.12)}
+  textarea::placeholder{color:color-mix(in srgb,var(--muted) 75%, transparent)}
+  input[type="text"],input[type="url"]{
+    background:var(--bg2);border:1px solid var(--line);border-radius:10px;color:var(--text);
+    padding:9px 11px;font:inherit;outline:none;min-width:0;
+  }
+  input[type="text"]:focus,input[type="url"]:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(94,234,212,.12)}
+  .btn{
+    appearance:none;border:1px solid var(--line2);background:var(--panel2);color:var(--text);
+    font:inherit;font-weight:600;font-size:13.5px;border-radius:10px;padding:9px 14px;cursor:pointer;
+    transition:transform .06s, border-color .15s, background .15s, opacity .15s;white-space:nowrap;
+  }
+  .btn:hover{border-color:var(--accent)}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn.primary{
+    background:var(--accent);border:1px solid var(--accent);color:#07101f;
+  }
+  [data-theme="light"] .btn.primary{color:#fff}
+  .btn.ghost{background:transparent}
+  .btn.sm{padding:6px 10px;font-size:12.5px;border-radius:8px}
+  .linkbtn{background:none;border:0;color:var(--muted);font:inherit;font-size:12.5px;cursor:pointer;padding:2px 0;text-decoration:underline;text-underline-offset:3px}
+  .linkbtn:hover{color:var(--text)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+  .stat{background:var(--bg2);border:1px solid var(--line);border-radius:11px;padding:11px 12px}
+  .stat .k{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:4px}
+  .stat .v{font-size:20px;font-weight:700;letter-spacing:-.02em}
+  .stat .v small{font-size:11px;font-weight:500;color:var(--muted);letter-spacing:0}
+  .result-head{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+  .gauge{position:relative;width:132px;height:132px;flex:none}
+  .gauge svg{width:132px;height:132px;transform:rotate(-90deg)}
+  .gauge .track{fill:none;stroke:var(--line);stroke-width:9}
+  .gauge .fill{fill:none;stroke:var(--good);stroke-width:9;stroke-linecap:round;transition:stroke-dashoffset .6s ease, stroke .3s}
+  .gauge .gauge-val{
+    position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    font-size:34px;font-weight:800;letter-spacing:-.03em;line-height:1;
+  }
+  .gauge .gauge-val small{font-size:10.5px;font-weight:600;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;margin-top:5px}
+  .verdict{font-size:20px;font-weight:750;letter-spacing:-.02em;margin:0 0 4px}
+  .verdict.good{color:var(--good)} .verdict.warn{color:var(--warn)} .verdict.bad{color:var(--bad)}
+  .pill{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;border-radius:999px;padding:3px 9px;border:1px solid var(--line2);color:var(--muted)}
+  .pill.good{color:var(--good);border-color:color-mix(in srgb,var(--good) 45%, transparent);background:color-mix(in srgb,var(--good) 10%, transparent)}
+  .pill.warn{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 45%, transparent);background:color-mix(in srgb,var(--warn) 10%, transparent)}
+  .pill.bad{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 45%, transparent);background:color-mix(in srgb,var(--bad) 10%, transparent)}
+  .signal{display:grid;grid-template-columns:1fr auto;gap:3px 10px;padding:9px 0;border-bottom:1px dashed var(--line)}
+  .signal:last-child{border-bottom:0}
+  .signal .name{font-size:13px;font-weight:600}
+  .signal .num{font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums}
+  .signal .detail{grid-column:1/-1;font-size:11.5px;color:var(--muted)}
+  .signal .track{grid-column:1/-1;height:5px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:3px}
+  .signal .track i{display:block;height:100%;border-radius:99px;background:var(--good);transition:width .5s}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{font-size:12px;border:1px solid var(--line2);background:var(--bg2);border-radius:999px;padding:4px 9px;color:var(--muted)}
+  .chip b{color:var(--text);font-weight:700}
+  .rhythm{display:flex;align-items:flex-end;gap:2px;height:92px;padding:8px 0 0;overflow:hidden}
+  .rhythm i{flex:1 1 auto;min-width:2px;max-width:14px;border-radius:2px 2px 0 0;background:var(--accent);opacity:.7}
+  .rhythm i:hover{opacity:1;background:var(--accent)}
+  .preview{
+    background:var(--bg2);border:1px solid var(--line);border-radius:11px;padding:14px;
+    max-height:380px;overflow:auto;white-space:pre-wrap;line-height:1.7;font-size:13.5px;
+  }
+  mark{background:var(--mark);color:inherit;border-radius:3px;padding:1px 0;box-shadow:0 0 0 1px color-mix(in srgb,var(--warn) 35%, transparent)}
+  .ref-card{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--bg2);margin-bottom:10px}
+  .ref-head{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+  .ref-head input{flex:1;font-weight:600;font-size:13px}
+  .ref-card textarea{min-height:110px;font-size:13px;background:var(--panel)}
+  .icon-btn{appearance:none;background:none;border:1px solid transparent;color:var(--muted);cursor:pointer;border-radius:8px;padding:4px 8px;font-size:14px}
+  .icon-btn:hover{color:var(--bad);border-color:var(--line2)}
+  .docbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 8px}
+  .tablewrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
+  tr:last-child td{border-bottom:0}
+  td .snippet{color:var(--muted);font-size:12px;display:block;margin-top:2px}
+  .phrase-row{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px dashed var(--line);flex-wrap:wrap}
+  .phrase-row:last-child{border-bottom:0}
+  .phrase-text{font-size:13px;flex:1 1 320px;min-width:0;overflow-wrap:anywhere}
+  .mini{font-size:11.5px;border:1px solid var(--line2);border-radius:7px;padding:3px 8px;color:var(--muted)}
+  .mini:hover{color:var(--text);border-color:var(--accent);text-decoration:none}
+  .progress{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin:10px 0}
+  .progress .bar{height:100%;width:0%;border-radius:99px;background:var(--accent);transition:width .25s}
+  .notice{
+    border:1px solid color-mix(in srgb,var(--warn) 40%, transparent);
+    background:color-mix(in srgb,var(--warn) 8%, transparent);
+    border-radius:11px;padding:11px 13px;font-size:12.5px;color:var(--text);margin:12px 0;
+  }
+  .notice.info{border-color:color-mix(in srgb,var(--accent) 40%, transparent);background:color-mix(in srgb,var(--accent) 7%, transparent)}
+  .notice strong{color:var(--warn)}
+  .notice.info strong{color:var(--accent)}
+  details{border-top:1px solid var(--line);padding-top:10px;margin-top:12px}
+  summary{cursor:pointer;color:var(--muted);font-size:12.5px;font-weight:600}
+  details p,details li{font-size:12.5px;color:var(--muted)}
+  details ul{padding-left:18px;margin:8px 0}
+  .footer{margin-top:28px;color:var(--muted);font-size:12px;text-align:center}
+  .toast{
+    position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);opacity:0;pointer-events:none;
+    background:var(--panel);border:1px solid var(--line2);box-shadow:var(--shadow);color:var(--text);
+    padding:10px 16px;border-radius:11px;font-size:13px;z-index:50;transition:opacity .2s, transform .2s;max-width:90vw;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .hide{display:none !important}
+  [hidden]{display:none !important}
+  .empty{padding:22px;text-align:center;color:var(--muted);font-size:13px;border:1px dashed var(--line2);border-radius:11px}
+  .banner{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:1px solid var(--line);background:var(--panel2);border-radius:12px;padding:10px 13px;margin-bottom:16px;font-size:12.5px;color:var(--muted)}
+  .banner .row{gap:6px}
+  @media (max-width:640px){
+    .wrap{padding:18px 13px 60px}
+    .card{padding:14px}
+    .gauge,.gauge svg{width:108px;height:108px}
+    .gauge .gauge-val{font-size:28px}
+  }
+  @media print{
+    body{background:#fff;color:#000}
+    .tabs,.btn,.banner,header .badge,.footer{display:none}
+    .card{box-shadow:none;border-color:#ccc}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <h1>Local Text Checker <span>AI &amp; plagiarism</span></h1>
+      <p>Runs entirely in this tab. Your text is never uploaded to a server.</p>
+    </div>
+    <div class="row">
+      <span class="badge"><span class="dot"></span> 100% local &middot; no account</span>
+      <button class="btn ghost sm" id="themeBtn" title="Toggle light/dark">◐ Theme</button>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Checker">
+    <button class="tab" role="tab" id="tab-ai" aria-controls="view-ai" aria-selected="true">AI detection <span class="k">heuristics + model</span></button>
+    <button class="tab" role="tab" id="tab-plag" aria-controls="view-plag" aria-selected="false">Plagiarism <span class="k">references + web</span></button>
+    <button class="tab" role="tab" id="tab-help" aria-controls="view-help" aria-selected="false">How it works</button>
+  </nav>
+
+  <!-- ================= AI VIEW ================= -->
+  <section class="view" id="view-ai" role="tabpanel" aria-labelledby="tab-ai">
+    <div class="banner">
+      <span>Paste at least ~60 words for a meaningful signal. Longer samples give steadier numbers.</span>
+      <span class="row">
+        <button class="linkbtn" id="aiSampleAI">Load AI-style sample</button>
+        <button class="linkbtn" id="aiSampleHuman">Load human-style sample</button>
+      </span>
+    </div>
+
+    <div class="card">
+      <div class="row spread" style="margin-bottom:10px">
+        <div>
+          <h2 style="margin:0">Text to analyze</h2>
+          <div class="sub" style="margin:2px 0 0">Nothing leaves this browser tab.</div>
+        </div>
+        <div class="row">
+          <span class="pill mono" id="aiWords">0 words</span>
+          <button class="btn sm ghost" id="aiClear">Clear</button>
+        </div>
+      </div>
+      <label class="sr" for="aiText">Text to analyze</label>
+      <textarea id="aiText" spellcheck="false" placeholder="Paste an essay, article, report or message here…"></textarea>
+    </div>
+
+    <div class="card hide" id="aiResult">
+      <div class="result-head">
+        <div class="gauge" id="aiGauge" aria-hidden="true">
+          <svg viewBox="0 0 120 120">
+            <circle class="track" cx="60" cy="60" r="52"></circle>
+            <circle class="fill" cx="60" cy="60" r="52"></circle>
+          </svg>
+          <div class="gauge-val"><span id="aiScore">0</span><small>AI signal</small></div>
+        </div>
+        <div style="flex:1 1 300px;min-width:0">
+          <p class="verdict" id="aiVerdict">—</p>
+          <div class="row" style="gap:7px;margin-bottom:8px">
+            <span class="pill" id="aiConfidence">confidence: —</span>
+            <span class="pill" id="aiModelPill" hidden>model: —</span>
+          </div>
+          <div class="muted small" id="aiNote">Heuristic estimate from writing-style statistics — not proof of authorship.</div>
+        </div>
+      </div>
+
+      <div class="grid" id="aiStats" style="margin-top:16px"></div>
+
+      <details open>
+        <summary>What drove this score (transparent signals)</summary>
+        <div id="aiSignals" style="margin-top:8px"></div>
+        <div style="margin-top:12px">
+          <div class="muted small" style="margin-bottom:6px">Formulaic / AI-favoured phrases found</div>
+          <div class="chips" id="aiFormula"></div>
+        </div>
+        <div style="margin-top:14px">
+          <div class="muted small" style="margin-bottom:2px">Sentence rhythm <span class="mono" id="aiRhythmMeta"></span></div>
+          <div class="rhythm" id="aiRhythm"></div>
+        </div>
+      </details>
+    </div>
+
+    <div class="card">
+      <div class="row spread">
+        <div>
+          <h2 style="margin:0">On-device classifier <span class="pill" style="margin-left:6px">optional</span></h2>
+          <div class="sub" style="margin:2px 0 0">
+            RoBERTa-based detector, executed locally with WebAssembly. Downloads the weights once (~120&nbsp;MB) from the Hugging Face CDN, then runs offline. Only the weights are downloaded — your text is never sent anywhere.
+          </div>
+        </div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn" id="modelLoad">Download &amp; load model</button>
+        <button class="btn primary" id="modelRun" disabled>Analyze with model</button>
+        <button class="btn ghost sm hide" id="modelSwap" title="Flip which output label counts as AI">Swap labels</button>
+      </div>
+      <div class="progress hide" id="modelProgress"><div class="bar" id="modelBar"></div></div>
+      <div class="muted small" id="modelStatus" style="margin-top:8px">Model not loaded. Heuristic analysis above works without it.</div>
+      <div id="modelOut" style="margin-top:14px"></div>
+      <details>
+        <summary>Offline use &amp; troubleshooting</summary>
+        <p>After the first successful load the browser caches the model files, so later runs work without a connection. If your network blocks the CDN, you can host the model yourself: download the ONNX files from <span class="mono">huggingface.co/Xenova/roberta-base-openai-detector</span> and serve them from a local web server, then edit <span class="mono">MODEL_ID</span> in this file to that URL.</p>
+        <p>Detector models are imperfect: they flag polished human writing and miss edited AI text. Treat the score as one weak signal among several.</p>
+      </details>
+    </div>
+  </section>
+
+  <!-- ================= PLAGIARISM VIEW ================= -->
+  <section class="view hide" id="view-plag" role="tabpanel" aria-labelledby="tab-plag">
+    <div class="banner">
+      <span>Paste your text, add one or more sources, then compare. Matching is word-sequence based (5-word shingles) and stays on this device.</span>
+      <button class="linkbtn" id="plagDemo">Load a demo</button>
+    </div>
+
+    <div class="card">
+      <div class="row spread" style="margin-bottom:10px">
+        <div>
+          <h2 style="margin:0">Your text</h2>
+          <div class="sub" style="margin:2px 0 0">The document being checked.</div>
+        </div>
+        <div class="row">
+          <span class="pill mono" id="plagWords">0 words</span>
+          <button class="btn sm ghost" id="plagClear">Clear</button>
+        </div>
+      </div>
+      <label class="sr" for="plagText">Your text</label>
+      <textarea id="plagText" spellcheck="false" placeholder="Paste the text you want to check for copying…"></textarea>
+    </div>
+
+    <div class="card">
+      <div class="docbar">
+        <div>
+          <h2 style="margin:0">Reference documents</h2>
+          <div class="sub" style="margin:2px 0 0">Sources to compare against: articles, drafts, previous submissions, web pages you copied.</div>
+        </div>
+        <button class="btn sm" id="addRef">+ Add document</button>
+      </div>
+      <div id="refList"></div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn primary" id="compareBtn">Compare text</button>
+        <span class="muted small" id="compareHint">5-word matches &middot; highlights copied passages</span>
+      </div>
+    </div>
+
+    <div class="card hide" id="plagResult">
+      <div class="result-head">
+        <div class="gauge" id="plagGauge" aria-hidden="true">
+          <svg viewBox="0 0 120 120">
+            <circle class="track" cx="60" cy="60" r="52"></circle>
+            <circle class="fill" cx="60" cy="60" r="52"></circle>
+          </svg>
+          <div class="gauge-val"><span id="plagScore">0</span><small>% matched</small></div>
+        </div>
+        <div style="flex:1 1 320px;min-width:0">
+          <p class="verdict" id="plagVerdict">—</p>
+          <div class="row" style="gap:7px">
+            <span class="pill" id="plagTopDoc">—</span>
+            <span class="pill" id="plagSpanCount">—</span>
+          </div>
+        </div>
+      </div>
+      <div class="grid" id="plagStats" style="margin-top:16px"></div>
+
+      <details open style="margin-top:16px">
+        <summary>Matched passages</summary>
+        <div class="preview" id="plagPreview" style="margin-top:9px"></div>
+        <div id="plagSpans" style="margin-top:10px"></div>
+      </details>
+
+      <details open>
+        <summary>Closest sentence-level matches</summary>
+        <div class="tablewrap" id="plagSentences" style="margin-top:6px"></div>
+      </details>
+
+      <div class="row" style="margin-top:14px">
+        <button class="btn sm" id="copyReport">Copy summary</button>
+        <button class="btn sm" id="exportJson">Export JSON report</button>
+        <button class="btn sm" id="printBtn">Print / save PDF</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Check phrases on the web</h2>
+      <p class="sub">Distinctive phrases from your text, ready to search. Only the quoted phrase is sent to whichever engine you click — never the whole document.</p>
+      <div class="row" style="margin-bottom:10px">
+        <button class="btn sm" id="openAllDdg">Open all on DuckDuckGo</button>
+        <button class="btn sm ghost" id="copyPhrases">Copy phrases</button>
+      </div>
+      <div id="phraseList"><div class="empty">Compare a text first to extract candidate phrases.</div></div>
+
+      <details>
+        <summary>Automated check with a local SearXNG instance</summary>
+        <p>Runs each phrase against a SearXNG instance you control, using its JSON API. This keeps the check off public engines. The instance must allow CORS from this page and have JSON output enabled (<span class="mono">search.formats: [html, json]</span>).</p>
+        <div class="row" style="margin:10px 0">
+          <input type="url" id="searxUrl" placeholder="http://localhost:8080" style="flex:1 1 280px" aria-label="SearXNG base URL">
+          <button class="btn sm" id="webCheck">Check phrases</button>
+        </div>
+        <div id="webResults"></div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ================= HELP VIEW ================= -->
+  <section class="view hide" id="view-help" role="tabpanel" aria-labelledby="tab-help">
+    <div class="card">
+      <h2>What this tool does</h2>
+      <p class="sub">Two independent checks, both computed in your browser with plain JavaScript. No account, no server, no telemetry.</p>
+      <div class="grid">
+        <div class="stat"><div class="k">AI heuristics</div><div class="v" style="font-size:14px;font-weight:600">Burstiness, lexical diversity, formulaic phrases, transitions, punctuation, sentence openers</div></div>
+        <div class="stat"><div class="k">AI model</div><div class="v" style="font-size:14px;font-weight:600">Optional RoBERTa classifier via Transformers.js + WebAssembly</div></div>
+        <div class="stat"><div class="k">Plagiarism</div><div class="v" style="font-size:14px;font-weight:600">5-word shingle overlap against documents you supply</div></div>
+        <div class="stat"><div class="k">Web check</div><div class="v" style="font-size:14px;font-weight:600">Quoted-phrase searches, manual or via your own SearXNG</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Honest limits</h2>
+      <ul class="muted" style="font-size:13px;line-height:1.7;padding-left:18px;margin:6px 0 0">
+        <li><strong>AI detection is not proof.</strong> Perplexity- and style-based detectors have false positives and false negatives, especially on short or edited text. Never use a score alone to accuse someone.</li>
+        <li><strong>Heuristics measure style, not origin.</strong> Formal human writing (academic, legal, translated) often scores as "AI-like"; casual AI output can score low.</li>
+        <li><strong>Plagiarism comparison is limited to the references you paste.</strong> It finds shared word sequences; it cannot search the whole internet by itself. Paraphrased copying with changed vocabulary will not be caught by shingle matching.</li>
+        <li><strong>Web search sends the phrase to the engine.</strong> Use the self-hosted SearXNG option if the text is sensitive.</li>
+        <li><strong>Model download is a download, not an upload.</strong> Weights come from the Hugging Face CDN once and are cached by the browser.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>Privacy details</h2>
+      <p class="sub">What is stored and where:</p>
+      <ul class="muted" style="font-size:13px;line-height:1.7;padding-left:18px;margin:6px 0 0">
+        <li>Your documents are held in memory only. They disappear when the tab closes and are never written to disk by this page.</li>
+        <li>Settings (theme, SearXNG URL, label-swap choice) are kept in <span class="mono">localStorage</span> on this device.</li>
+        <li>Network requests happen only when you click "Download &amp; load model" (Hugging Face CDN), a search link, or "Check phrases" (your SearXNG URL).</li>
+        <li>You can save this file and open it with no internet connection; the heuristic and reference checks keep working.</li>
+      </ul>
+      <p class="small muted" style="margin-top:12px">Tip: open the file directly (<span class="mono">file://</span>) or serve it with <span class="mono">python3 -m http.server</span>. Serving it over localhost gives the model and SearXNG features a normal origin.</p>
+    </div>
+  </section>
+
+  <div class="footer">Single-file tool &middot; no build step &middot; no dependencies required for core checks</div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+'use strict';
+
+/* ------------------------------------------------------------------ */
+/* Utilities                                                          */
+/* ------------------------------------------------------------------ */
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const round = (x, d = 1) => { const p = 10 ** d; return Math.round(x * p) / p; };
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
+const std = (a) => { if (a.length < 2) return 0; const m = mean(a); return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / a.length); };
+const tick = () => new Promise((r) => setTimeout(r, 25));
+function debounce(fn, ms) { let t; return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); }; }
+function toast(msg) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+const WORD_RE_SRC = '[\\p{L}\\p{N}]+(?:[\\u2019\'\\-][\\p{L}\\p{N}]+)*';
+const WORD_RE = new RegExp(WORD_RE_SRC, 'gu');
+const words = (text) => text.match(WORD_RE) || [];
+
+function tokensWithSpans(text) {
+  const re = new RegExp(WORD_RE_SRC, 'gu');
+  const out = [];
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    if (!m[0].length) { re.lastIndex++; continue; }
+    out.push({
+      raw: m[0],
+      norm: m[0].toLowerCase().replace(/\u2019/g, "'"),
+      start: m.index,
+      end: m.index + m[0].length
+    });
+  }
+  return out;
+}
+
+/* Sentence splitting that survives abbreviations and decimals. */
+function splitSentences(text) {
+  return text.split(/\n+/).flatMap((par) => {
+    const guarded = par
+      .replace(/\b(Mr|Mrs|Ms|Dr|Prof|Sr|Jr|St|vs|etc|e\.g|i\.e|Fig|No|Inc|Ltd|Co|U\.S|U\.K|a\.m|p\.m)\./gi, (m) => m.replace('.', '\u25AF'))
+      .replace(/(\d)\.(\d)/g, '$1\u25AF$2');
+    const parts = guarded.match(/[^.!?\u2026]+[.!?\u2026]+["'\u201D\u2019)\]]*|[^.!?\u2026]+$/g) || [];
+    return parts.map((s) => s.replace(/\u25AF/g, '.').trim()).filter(Boolean);
+  });
+}
+
+/* Moving-average type-token ratio: length-robust lexical diversity. */
+function mattr(tokens, win = 50) {
+  if (!tokens.length) return 0;
+  if (tokens.length <= win) return new Set(tokens).size / tokens.length;
+  const step = Math.max(1, Math.floor(tokens.length / 1500));
+  let sum = 0, count = 0;
+  for (let i = 0; i + win <= tokens.length; i += step) {
+    sum += new Set(tokens.slice(i, i + win)).size / win;
+    count++;
+  }
+  return count ? sum / count : 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* AI heuristics                                                      */
+/* ------------------------------------------------------------------ */
+const FORMULAIC = [
+  "delve into", "delving into", "it is important to note", "it's important to note",
+  "in today's fast-paced", "in the ever-evolving", "ever-evolving landscape",
+  "a testament to", "plays a crucial role", "play a crucial role", "pivotal role",
+  "in the realm of", "navigating the", "the landscape of", "underscores the",
+  "leverage the", "seamless integration", "robust framework", "holistic approach",
+  "myriad of", "nuanced understanding", "multifaceted", "foster collaboration",
+  "at the end of the day", "it is worth noting", "it's worth noting",
+  "when it comes to", "in conclusion", "in summary", "to sum up",
+  "as an ai", "as a language model", "it is essential to", "in essence",
+  "paradigm shift", "game-changer", "cutting-edge", "state-of-the-art",
+  "unlock the potential", "empower", "elevate", "embark on", "tapestry",
+  "interplay", "intricate", "meticulous", "comprehensive understanding",
+  "furthermore", "moreover", "additionally", "consequently", "therefore",
+  "overall", "ultimately", "notably", "importantly", "firstly", "secondly", "lastly"
+];
+const TRANSITIONS = /^(however|moreover|furthermore|additionally|consequently|therefore|thus|in addition|in conclusion|overall|ultimately|notably|importantly|firstly|secondly|lastly|meanwhile|nevertheless|nonetheless|similarly|conversely)\b/i;
+
+function countFormulaic(text) {
+  const t = ' ' + text.toLowerCase().replace(/\u2019/g, "'").replace(/\s+/g, ' ') + ' ';
+  const hits = [];
+  for (const p of FORMULAIC) {
+    const needle = ' ' + p + ' ';
+    let idx = 0, c = 0;
+    while ((idx = t.indexOf(needle, idx)) !== -1) { c++; idx += needle.length - 1; }
+    if (c) hits.push({ phrase: p, count: c });
+  }
+  return hits.sort((a, b) => b.count - a.count || b.phrase.length - a.phrase.length);
+}
+
+function analyzeAI(text) {
+  const rawWords = words(text);
+  const n = rawWords.length;
+  const lower = rawWords.map((w) => w.toLowerCase());
+  const sents = splitSentences(text);
+  const lens = [];
+  const sentenceInfo = [];
+  for (const s of sents) {
+    const k = words(s).length;
+    if (k > 0) { lens.push(k); sentenceInfo.push({ text: s, len: k }); }
+  }
+  const avgLen = mean(lens);
+  const sdLen = std(lens);
+  const cv = avgLen ? sdLen / avgLen : 0;
+  const paragraphs = text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+  const pLens = paragraphs.map((p) => words(p).length).filter((k) => k > 0);
+  const pCv = pLens.length > 1 ? std(pLens) / mean(pLens) : 0;
+  const mattrVal = mattr(lower, 50);
+  const formulaHits = countFormulaic(text);
+  const formulaTotal = formulaHits.reduce((a, h) => a + h.count, 0);
+  const formulaDensity = n ? (formulaTotal / n) * 100 : 0;
+  const transCount = sents.filter((s) => TRANSITIONS.test(s.trim())).length;
+  const transRatio = sents.length ? transCount / sents.length : 0;
+  const openers = sents.map((s) => (words(s)[0] || '').toLowerCase()).filter(Boolean);
+  const openerRep = openers.length > 2 ? 1 - new Set(openers).size / openers.length : 0;
+  const contractionCount = (text.match(/\b[\p{L}]+(?:n['\u2019]t|['\u2019](?:re|ve|ll|d|m|s))\b/giu) || []).length;
+  const contractionsPer100 = n ? (contractionCount / n) * 100 : 0;
+  const punctVariety = new Set(text.match(/[,;:\u2014\u2013\-()"'!?\u2026]/g) || []).size;
+  const avgWordLen = n ? mean(lower.map((w) => w.length)) : 0;
+  const uniformFrac = lens.length ? lens.filter((l) => Math.abs(l - avgLen) <= 0.25 * avgLen).length / lens.length : 0;
+  const stopRatio = n ? lower.filter((w) => STOPWORDS.has(w)).length / n : 0;
+
+  const aiBurst = 1 - clamp((cv - 0.18) / 0.42);
+  const aiUniform = clamp((uniformFrac - 0.40) / 0.45);
+  const aiFormula = clamp(formulaDensity / 3.5);
+  const aiTrans = clamp(transRatio / 0.35);
+  const aiLex = clamp((0.80 - mattrVal) / 0.16);
+  const aiContra = 1 - clamp(contractionsPer100 / 3);
+  const aiOpeners = clamp((openerRep - 0.10) / 0.50);
+  const aiWordLen = clamp((avgWordLen - 4.30) / 1.10);
+  const aiPunct = 1 - clamp((punctVariety - 2) / 4);
+  const aiPara = pLens.length >= 3 ? 1 - clamp((pCv - 0.10) / 0.50) : 0;
+
+  const signals = [
+    { name: 'Sentence-length variance (burstiness)', ai: aiBurst, w: 0.16, detail: `coefficient of variation ${round(cv, 2)} — ${cv < 0.30 ? 'very even rhythm' : cv < 0.45 ? 'moderately varied' : 'varied rhythm'}` },
+    { name: 'Sentence length uniformity', ai: aiUniform, w: 0.14, detail: `${Math.round(uniformFrac * 100)}% of sentences are within ±25% of the average length` },
+    { name: 'Formulaic / AI-favoured phrases', ai: aiFormula, w: 0.18, detail: `${formulaTotal} hit${formulaTotal === 1 ? '' : 's'} (${round(formulaDensity, 1)} per 100 words)` },
+    { name: 'Transition-word density', ai: aiTrans, w: 0.10, detail: `${Math.round(transRatio * 100)}% of sentences open with a transition word` },
+    { name: 'Lexical diversity (MATTR)', ai: aiLex, w: 0.12, detail: `MATTR ${round(mattrVal, 2)} over a 50-word window` },
+    { name: 'Contractions', ai: aiContra, w: 0.06, detail: `${round(contractionsPer100, 1)} contractions per 100 words` },
+    { name: 'Repeated sentence openers', ai: aiOpeners, w: 0.07, detail: `${Math.round(openerRep * 100)}% of sentences reuse an opening word` },
+    { name: 'Average word length', ai: aiWordLen, w: 0.05, detail: `${round(avgWordLen, 2)} letters per word` },
+    { name: 'Punctuation variety', ai: aiPunct, w: 0.06, detail: `${punctVariety} distinct punctuation marks used` },
+    { name: 'Paragraph-length uniformity', ai: aiPara, w: 0.06, detail: pLens.length >= 3 ? `paragraph length CV ${round(pCv, 2)} across ${pLens.length} paragraphs` : `only ${pLens.length} paragraph${pLens.length === 1 ? '' : 's'} — skipped` }
+  ];
+
+  for (const s of signals) {
+    if (n < 120 && s.name.startsWith('Lexical')) s.w *= 0.4;
+    if (pLens.length < 3 && s.name.startsWith('Paragraph')) s.w = 0;
+    if (n < 80 && (s.name.startsWith('Contractions') || s.name.startsWith('Repeated'))) s.w *= 0.5;
+  }
+  const active = signals.filter((s) => s.w > 0);
+  const wsum = active.reduce((a, s) => a + s.w, 0) || 1;
+  const score = clamp(active.reduce((a, s) => a + s.ai * s.w, 0) / wsum) * 100;
+  const confidence = n < 60 ? 'low' : n < 150 ? 'medium' : 'high';
+
+  return {
+    n, sents: sents.length, paragraphs: pLens.length, avgLen, cv, mattrVal,
+    formulaHits, formulaTotal, formulaDensity, transRatio, contractionsPer100,
+    openerRep, punctVariety, avgWordLen, uniformFrac, pCv, stopRatio,
+    score, confidence, signals, sentenceInfo,
+    readingMin: Math.max(1, Math.round(n / 220))
+  };
+}
+
+function verdictFor(score, kind) {
+  if (kind === 'plag') {
+    if (score < 10) return { label: 'No meaningful overlap found', cls: 'good' };
+    if (score < 25) return { label: 'Minor overlap', cls: 'good' };
+    if (score < 50) return { label: 'Moderate overlap — review the passages', cls: 'warn' };
+    return { label: 'Substantial overlap with the references', cls: 'bad' };
+  }
+  if (score < 25) return { label: 'Likely human-written', cls: 'good' };
+  if (score < 50) return { label: 'Mixed / inconclusive', cls: 'warn' };
+  if (score < 75) return { label: 'Leaning AI-generated', cls: 'warn' };
+  return { label: 'Strong AI-like signals', cls: 'bad' };
+}
+
+function renderGauge(root, pct) {
+  const C = 2 * Math.PI * 52;
+  const fill = root.querySelector('.fill');
+  fill.style.strokeDasharray = String(C);
+  fill.style.strokeDashoffset = String(C * (1 - clamp(pct / 100)));
+  const col = pct >= 75 ? 'var(--bad)' : pct >= 50 ? '#f59e0b' : pct >= 25 ? 'var(--warn)' : 'var(--good)';
+  fill.style.stroke = col;
+  const val = root.querySelector('.gauge-val span');
+  if (val) { val.textContent = String(Math.round(pct)); val.style.color = col; }
+}
+
+function renderAI(r) {
+  $('#aiResult').classList.remove('hide');
+  renderGauge($('#aiGauge'), r.score);
+  const v = verdictFor(r.score);
+  const vEl = $('#aiVerdict');
+  vEl.textContent = v.label;
+  vEl.className = 'verdict ' + v.cls;
+  $('#aiConfidence').textContent = `confidence: ${r.confidence} (${r.n} words)`;
+  $('#aiNote').textContent = r.n < 60
+    ? 'Short sample: these numbers are a rough signal only. Add more text for a steadier estimate.'
+    : 'Heuristic estimate from writing-style statistics — not proof of authorship.';
+
+  $('#aiStats').innerHTML = [
+    ['Words', r.n.toLocaleString()],
+    ['Sentences', r.sents.toLocaleString()],
+    ['Avg sentence', `${round(r.avgLen, 1)} <small>words</small>`],
+    ['Burstiness (CV)', round(r.cv, 2)],
+    ['Lexical diversity', round(r.mattrVal, 2)],
+    ['Reading time', `~${r.readingMin} <small>min</small>`]
+  ].map(([k, val]) => `<div class="stat"><div class="k">${k}</div><div class="v">${val}</div></div>`).join('');
+
+  const sorted = [...r.signals].sort((a, b) => b.ai * b.w - a.ai * a.w);
+  $('#aiSignals').innerHTML = sorted.map((s) => {
+    const pct = Math.round(s.ai * 100);
+    const col = pct >= 70 ? 'var(--bad)' : pct >= 40 ? 'var(--warn)' : 'var(--good)';
+    return `<div class="signal">
+      <div class="name">${esc(s.name)}</div>
+      <div class="num" style="color:${col}">${s.w > 0 ? pct + '%' : 'n/a'}</div>
+      <div class="track"><i style="width:${s.w > 0 ? pct : 0}%;background:${col}"></i></div>
+      <div class="detail">${esc(s.detail)}</div>
+    </div>`;
+  }).join('');
+
+  $('#aiFormula').innerHTML = r.formulaHits.length
+    ? r.formulaHits.slice(0, 14).map((h) => `<span class="chip">${esc(h.phrase)} <b>&times;${h.count}</b></span>`).join('')
+    : '<span class="chip">none found</span>';
+
+  const info = r.sentenceInfo;
+  const maxLen = Math.max(1, ...info.map((s) => s.len));
+  const shown = info.length > 120 ? info.filter((_, i) => i % Math.ceil(info.length / 120) === 0) : info;
+  $('#aiRhythm').innerHTML = shown.map((s) => {
+    const h = Math.max(6, Math.round((s.len / maxLen) * 100));
+    return `<i style="height:${h}%" title="${esc(s.text.slice(0, 90))} (${s.len} words)"></i>`;
+  }).join('');
+  $('#aiRhythmMeta').textContent = `${info.length} sentences · avg ${round(r.avgLen, 1)} words`;
+}
+
+/* Live counters + auto analysis */
+function updateCounts() {
+  $('#aiWords').textContent = `${words($('#aiText').value).length.toLocaleString()} words`;
+  $('#plagWords').textContent = `${words($('#plagText').value).length.toLocaleString()} words`;
+}
+
+function runAI() {
+  const text = $('#aiText').value;
+  if (words(text).length < 10) { $('#aiResult').classList.add('hide'); return; }
+  const r = analyzeAI(text);
+  state.ai = r;
+  renderAI(r);
+}
+
+/* ------------------------------------------------------------------ */
+/* Plagiarism                                                         */
+/* ------------------------------------------------------------------ */
+const STOPWORDS = new Set(('a an the and or but if while of to in on at by for with from as is are was were be been being it its this that these those i you he she they we me my your our their his her them us not no do does did done have has had can could should would will just than then so such very more most much many few also into over under about after before between during through out up down off again further once here there when where why how all any both each other some only own same too s t don now').split(/\s+/));
+
+const SHINGLE_K = 5;
+
+function shingleArray(tokens, k = SHINGLE_K) {
+  const out = [];
+  for (let i = 0; i + k <= tokens.length; i++) out.push(tokens.slice(i, i + k).join(' '));
+  return out;
+}
+function shingleSet(tokens, k = SHINGLE_K) {
+  return new Set(shingleArray(tokens, k));
+}
+
+function contentSet(sentence) {
+  return new Set(words(sentence).map((w) => w.toLowerCase()).filter((w) => w.length > 2 && !STOPWORDS.has(w)));
+}
+function jaccard(a, b) {
+  if (!a.size || !b.size) return 0;
+  let inter = 0;
+  const [small, large] = a.size <= b.size ? [a, b] : [b, a];
+  for (const x of small) if (large.has(x)) inter++;
+  return inter / (a.size + b.size - inter);
+}
+
+function compareText(queryText, docs) {
+  const qTokens = tokensWithSpans(queryText);
+  const qNorms = qTokens.map((t) => t.norm);
+  const qShArr = shingleArray(qNorms);
+  const qSh = new Set(qShArr);
+
+  const docStats = docs.map((d) => {
+    const rTokens = tokensWithSpans(d.text);
+    const rSh = shingleSet(rTokens.map((t) => t.norm));
+    let inter = 0;
+    for (const s of qSh) if (rSh.has(s)) inter++;
+    const union = qSh.size + rSh.size - inter;
+    return {
+      id: d.id, name: d.name,
+      jaccard: union ? inter / union : 0,
+      containment: qSh.size ? inter / qSh.size : 0,
+      refSh: rSh, refWords: rTokens.length, shared: inter
+    };
+  });
+
+  const unionRef = new Set();
+  for (const d of docStats) for (const s of d.refSh) unionRef.add(s);
+
+  const flags = new Uint8Array(qNorms.length);
+  for (let i = 0; i < qShArr.length; i++) {
+    if (unionRef.has(qShArr[i])) flags.fill(1, i, i + SHINGLE_K);
+  }
+  let matchedWords = 0;
+  for (let i = 0; i < flags.length; i++) matchedWords += flags[i];
+
+  const spans = [];
+  let i = 0;
+  while (i < flags.length) {
+    if (!flags[i]) { i++; continue; }
+    let j = i;
+    while (j + 1 < flags.length && flags[j + 1]) j++;
+    spans.push({ start: qTokens[i].start, end: qTokens[j].end, wordStart: i, wordEnd: j });
+    i = j + 1;
+  }
+  const merged = [];
+  for (const s of spans) {
+    const last = merged[merged.length - 1];
+    if (last && s.start - last.end <= 2) last.end = s.end;
+    else merged.push({ ...s });
+  }
+
+  /* sentence-level fuzzy matches */
+  const refSents = [];
+  for (const d of docs) {
+    for (const s of splitSentences(d.text)) {
+      const set = contentSet(s);
+      if (set.size >= 3) refSents.push({ text: s, doc: d.name, set });
+    }
+  }
+  const qSents = splitSentences(queryText).filter((s) => words(s).length >= 6);
+  const refPool = refSents.length > 2500
+    ? refSents.filter((_, i) => i % Math.ceil(refSents.length / 2500) === 0)
+    : refSents;
+  const qList = qSents.length > 500
+    ? qSents.filter((_, i) => i % Math.ceil(qSents.length / 500) === 0)
+    : qSents;
+  const sentenceMatches = [];
+  for (const s of qList) {
+    const set = contentSet(s);
+    if (set.size < 3) continue;
+    let best = null;
+    for (const r of refPool) {
+      const maxSize = Math.max(set.size, r.set.size);
+      if (Math.abs(set.size - r.set.size) > maxSize * 0.6) continue;
+      const sim = jaccard(set, r.set);
+      if (!best || sim > best.sim) best = { sim, ...r };
+    }
+    if (best && best.sim >= 0.34) sentenceMatches.push({ query: s, ref: best.text, doc: best.doc, sim: best.sim });
+  }
+  sentenceMatches.sort((a, b) => b.sim - a.sim);
+
+  const topDoc = docStats.slice().sort((a, b) => b.containment - a.containment)[0] || null;
+
+  return {
+    totalWords: qTokens.length,
+    matchedWords,
+    coverage: qTokens.length ? (matchedWords / qTokens.length) * 100 : 0,
+    spans: merged,
+    spanDetails: merged.map((s) => ({ text: queryText.slice(s.start, s.end), words: s.wordEnd - s.wordStart + 1 })),
+    docStats: docStats.map(({ refSh, ...rest }) => rest),
+    sentenceMatches: sentenceMatches.slice(0, 20),
+    phrases: extractPhrases(queryText, 10),
+    sharedShingles: qSh.size ? [...qSh].filter((s) => unionRef.has(s)).length : 0,
+    totalShingles: qSh.size,
+    topDoc
+  };
+}
+
+function extractPhrases(text, limit = 10) {
+  const cands = [];
+  for (const s of splitSentences(text)) {
+    const w = words(s);
+    if (w.length < 5) continue;
+    const score = mean(w.map((x) => (x.length >= 7 ? 2 : 1)));
+    if (w.length <= 14) {
+      cands.push({ phrase: w.join(' '), score: score + w.length * 0.02 });
+    } else {
+      cands.push({ phrase: w.slice(0, 12).join(' '), score: score + 0.2 });
+      const mid = Math.floor((w.length - 12) / 2);
+      cands.push({ phrase: w.slice(mid, mid + 12).join(' '), score: score + 0.1 });
+    }
+  }
+  cands.sort((a, b) => b.score - a.score);
+  const seen = new Set(), out = [];
+  for (const c of cands) {
+    const key = c.phrase.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(c.phrase.replace(/[.,;:!?]+$/, ''));
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+function searchLinks(phrase) {
+  const q = encodeURIComponent('"' + phrase + '"');
+  return {
+    google: `https://www.google.com/search?q=${q}`,
+    bing: `https://www.bing.com/search?q=${q}`,
+    ddg: `https://duckduckgo.com/?q=${q}`
+  };
+}
+function linkHtml(phrase) {
+  const l = searchLinks(phrase);
+  return `<span class="row" style="gap:5px">
+    <a class="mini" href="${l.google}" target="_blank" rel="noopener noreferrer">Google</a>
+    <a class="mini" href="${l.bing}" target="_blank" rel="noopener noreferrer">Bing</a>
+    <a class="mini" href="${l.ddg}" target="_blank" rel="noopener noreferrer">DDG</a>
+  </span>`;
+}
+
+function renderPlag(r) {
+  $('#plagResult').classList.remove('hide');
+  renderGauge($('#plagGauge'), r.coverage);
+  const v = verdictFor(r.coverage, 'plag');
+  const vEl = $('#plagVerdict');
+  vEl.textContent = v.label;
+  vEl.className = 'verdict ' + v.cls;
+  $('#plagTopDoc').textContent = r.topDoc ? `${r.topDoc.name}: ${Math.round(r.topDoc.containment * 100)}% of 5-grams shared` : 'no documents';
+  $('#plagSpanCount').textContent = `${r.spans.length} matched passage${r.spans.length === 1 ? '' : 's'}`;
+
+  $('#plagStats').innerHTML = [
+    ['Matched words', `${r.matchedWords.toLocaleString()} <small>/ ${r.totalWords.toLocaleString()}</small>`],
+    ['Shared 5-word runs', `${r.sharedShingles.toLocaleString()} <small>/ ${r.totalShingles.toLocaleString()}</small>`],
+    ['Reference documents', String(r.docStats.length)],
+    ['Top doc shingles', r.topDoc ? `${Math.round(r.topDoc.containment * 100)}<small>%</small>` : '—'],
+    ['Matched passages', String(r.spans.length)],
+    ['Closest sentences', String(r.sentenceMatches.length)]
+  ].map(([k, val]) => `<div class="stat"><div class="k">${k}</div><div class="v">${val}</div></div>`).join('');
+
+  /* highlighted preview */
+  const text = $('#plagText').value;
+  if (r.spans.length) {
+    let html = '', pos = 0;
+    for (const s of r.spans) {
+      if (s.start < pos) continue;
+      html += esc(text.slice(pos, s.start));
+      html += '<mark>' + esc(text.slice(s.start, s.end)) + '</mark>';
+      pos = s.end;
+    }
+    html += esc(text.slice(pos));
+    $('#plagPreview').innerHTML = html;
+  } else {
+    $('#plagPreview').innerHTML = '<span class="muted">No 5-word sequences were shared with the references. That does not rule out paraphrased copying.</span>';
+  }
+
+  $('#plagSpans').innerHTML = r.spanDetails.length
+    ? r.spanDetails.slice(0, 25).map((s, idx) => {
+        const short = s.text.length > 220 ? s.text.slice(0, 220) + '…' : s.text;
+        return `<div class="phrase-row">
+          <div class="phrase-text"><span class="muted small">#${idx + 1} · ${s.words} words</span><br>${esc(short)}</div>
+          ${linkHtml(s.text.split(/\s+/).slice(0, 12).join(' '))}
+        </div>`;
+      }).join('')
+    : '<div class="empty">No matched passages to list.</div>';
+
+  $('#plagSentences').innerHTML = r.sentenceMatches.length
+    ? `<table><thead><tr><th>Similarity</th><th>Your sentence</th><th>Closest reference</th></tr></thead><tbody>
+        ${r.sentenceMatches.map((m) => `<tr>
+          <td class="mono">${Math.round(m.sim * 100)}%</td>
+          <td>${esc(m.query.length > 240 ? m.query.slice(0, 240) + '…' : m.query)}</td>
+          <td><span class="snippet">${esc(m.doc)}</span>${esc(m.ref.length > 240 ? m.ref.slice(0, 240) + '…' : m.ref)}</td>
+        </tr>`).join('')}
+      </tbody></table>`
+    : '<div class="empty">No sentence pairs above the similarity threshold.</div>';
+
+  renderPhrases(r.phrases);
+  state.plag = r;
+}
+
+function renderPhrases(phrases) {
+  const box = $('#phraseList');
+  if (!phrases || !phrases.length) {
+    box.innerHTML = '<div class="empty">No phrases extracted.</div>';
+    return;
+  }
+  box.innerHTML = phrases.map((p, i) => `<div class="phrase-row">
+    <div class="phrase-text"><span class="muted small mono">${String(i + 1).padStart(2, '0')}</span> &ldquo;${esc(p)}&rdquo;</div>
+    ${linkHtml(p)}
+  </div>`).join('');
+}
+
+/* ------------------------------------------------------------------ */
+/* Reference document UI                                              */
+/* ------------------------------------------------------------------ */
+let refSeq = 0;
+function addRefDoc(name = '', text = '') {
+  refSeq++;
+  const card = document.createElement('div');
+  card.className = 'ref-card';
+  card.dataset.id = 'ref-' + refSeq + '-' + Date.now();
+  card.innerHTML = `
+    <div class="ref-head">
+      <input type="text" class="ref-name" value="${esc(name || 'Reference ' + refSeq)}" aria-label="Reference name">
+      <span class="ref-count muted small mono">0 words</span>
+      <button class="icon-btn ref-del" title="Remove this document" aria-label="Remove document">✕</button>
+    </div>
+    <textarea class="ref-text" spellcheck="false" placeholder="Paste the source text to compare against…"></textarea>`;
+  card.querySelector('.ref-text').value = text;
+  card.querySelector('.ref-del').addEventListener('click', () => {
+    card.remove();
+    if (!$('#refList').children.length) addRefDoc();
+  });
+  const update = () => {
+    card.querySelector('.ref-count').textContent = `${words(card.querySelector('.ref-text').value).length.toLocaleString()} words`;
+  };
+  card.querySelector('.ref-text').addEventListener('input', update);
+  $('#refList').appendChild(card);
+  update();
+  return card;
+}
+
+function collectRefs() {
+  return $$('#refList .ref-card').map((card) => ({
+    id: card.dataset.id,
+    name: card.querySelector('.ref-name').value.trim() || 'Untitled reference',
+    text: card.querySelector('.ref-text').value
+  })).filter((d) => words(d.text).length >= 5);
+}
+
+async function runPlagiarism() {
+  const text = $('#plagText').value;
+  if (words(text).length < 20) { toast('Add at least 20 words to check.'); return; }
+  const docs = collectRefs();
+  if (!docs.length) { toast('Add at least one reference document (5+ words).'); return; }
+  const btn = $('#compareBtn');
+  btn.disabled = true;
+  btn.textContent = 'Comparing…';
+  await tick();
+  try {
+    const r = compareText(text, docs);
+    renderPlag(r);
+    $('#plagResult').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  } catch (err) {
+    console.error(err);
+    toast('Comparison failed: ' + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Compare text';
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Web phrase checking                                                */
+/* ------------------------------------------------------------------ */
+async function checkPhrases() {
+  const base = $('#searxUrl').value.trim();
+  if (!base) { toast('Enter your SearXNG URL first.'); return; }
+  try { localStorage.setItem('searxUrl', base); } catch (_) {}
+  const phrases = (state.plag && state.plag.phrases) || [];
+  if (!phrases.length) { toast('Compare a text first to extract phrases.'); return; }
+  const box = $('#webResults');
+  box.innerHTML = '';
+  const btn = $('#webCheck');
+  btn.disabled = true;
+  btn.textContent = 'Checking…';
+
+  for (let idx = 0; idx < phrases.length; idx++) {
+    const phrase = phrases[idx];
+    const row = document.createElement('div');
+    row.className = 'phrase-row';
+    row.innerHTML = `<div class="phrase-text">${esc(phrase)}<div class="web-status muted small">checking…</div></div>`;
+    box.appendChild(row);
+    const status = row.querySelector('.web-status');
+    try {
+      const u = new URL(base.replace(/\/+$/, '') + '/search');
+      u.searchParams.set('q', '"' + phrase + '"');
+      u.searchParams.set('format', 'json');
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 12000);
+      const res = await fetch(u.toString(), { signal: ctrl.signal, headers: { Accept: 'application/json' } });
+      clearTimeout(timer);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      const results = (data.results || []).slice(0, 3);
+      const total = (data.results || []).length;
+      const exact = results.some((x) => ((x.title || '') + ' ' + (x.content || '')).toLowerCase().includes(phrase.toLowerCase()));
+      status.innerHTML = `<span class="pill ${exact ? 'bad' : 'good'}">${exact ? 'exact phrase in top results' : 'no exact match in snippets'}</span>
+        <span class="muted">${total} result${total === 1 ? '' : 's'}</span>`;
+      if (results.length) {
+        const list = document.createElement('div');
+        list.style.marginTop = '6px';
+        list.innerHTML = results.map((x) => {
+          const href = /^https?:\/\//i.test(x.url || '') ? x.url : '#';
+          return `<div class="small"><a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc((x.title || x.url || '').slice(0, 90))}</a></div>`;
+        }).join('');
+        row.querySelector('.phrase-text').appendChild(list);
+      }
+    } catch (err) {
+      status.innerHTML = `<span class="pill warn">could not check</span> <span class="muted">${esc(err.name === 'AbortError' ? 'timed out' : err.message)} — enable JSON output and CORS on your SearXNG instance.</span>`;
+    }
+    await new Promise((r) => setTimeout(r, 350));
+  }
+  btn.disabled = false;
+  btn.textContent = 'Check phrases';
+}
+
+/* ------------------------------------------------------------------ */
+/* Reports                                                            */
+/* ------------------------------------------------------------------ */
+function summaryText() {
+  const ai = state.ai, plag = state.plag;
+  const lines = ['Local Text Checker — report', new Date().toLocaleString()];
+  if (ai) {
+    lines.push('', `AI heuristics: ${Math.round(ai.score)}/100 (${verdictFor(ai.score).label}), confidence ${ai.confidence}`);
+    lines.push(`Words: ${ai.n}, sentences: ${ai.sents}, avg sentence length: ${round(ai.avgLen, 1)}, MATTR: ${round(ai.mattrVal, 2)}`);
+    const top = [...ai.signals].sort((a, b) => b.ai * b.w - a.ai * a.w).slice(0, 3);
+    lines.push('Top signals: ' + top.map((s) => `${s.name} (${Math.round(s.ai * 100)}%)`).join('; '));
+  }
+  if (plag) {
+    lines.push('', `Plagiarism: ${Math.round(plag.coverage)}% of words matched across ${plag.docStats.length} reference document(s)`);
+    for (const d of plag.docStats) lines.push(`- ${d.name}: ${Math.round(d.containment * 100)}% of your text, ${Math.round(d.jaccard * 100)}% Jaccard`);
+    lines.push(`Matched passages: ${plag.spans.length}; closest sentence matches: ${plag.sentenceMatches.length}`);
+  }
+  lines.push('', 'Heuristic and model-based detection is probabilistic and must not be used as sole evidence of authorship.');
+  return lines.join('\n');
+}
+
+function exportReport() {
+  const payload = {
+    tool: 'local-text-checker',
+    generatedAt: new Date().toISOString(),
+    ai: state.ai ? {
+      score: Math.round(state.ai.score), verdict: verdictFor(state.ai.score).label,
+      confidence: state.ai.confidence, words: state.ai.n,
+      signals: state.ai.signals.map((s) => ({ name: s.name, machineLikelihood: Math.round(s.ai * 100), weight: s.w, detail: s.detail })),
+      formulaicPhrases: state.ai.formulaHits
+    } : null,
+    model: state.model ? {
+      probabilityAI: state.model.prob, chunks: state.model.chunks.map((c) => ({ words: c.words, probabilityAI: c.p }))
+    } : null,
+    plagiarism: state.plag ? {
+      coveragePercent: Math.round(state.plag.coverage), matchedWords: state.plag.matchedWords,
+      totalWords: state.plag.totalWords, documents: state.plag.docStats,
+      passages: state.plag.spanDetails, sentenceMatches: state.plag.sentenceMatches
+    } : null
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'text-check-report.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+/* ------------------------------------------------------------------ */
+/* On-device model                                                    */
+/* ------------------------------------------------------------------ */
+const MODEL_ID = 'Xenova/roberta-base-openai-detector';
+const state = { ai: null, plag: null, model: null, classifier: null, loading: null, swap: false };
+
+function normalizeOutputs(res) {
+  if (!res) return [];
+  if (Array.isArray(res)) {
+    if (res.length && Array.isArray(res[0])) return res[0];
+    return res;
+  }
+  return [res];
+}
+
+function machineProb(outputs, swap = state.swap) {
+  if (!outputs || !outputs.length) return 0;
+  const named = outputs.find((o) => /fake|machine|generated|chatgpt|synthetic|\bbot\b/i.test(String(o.label)));
+  if (named) return named.score;
+  const l0 = outputs.find((o) => /label[_ ]?0/i.test(String(o.label)));
+  const l1 = outputs.find((o) => /label[_ ]?1/i.test(String(o.label)));
+  if (l0 && l1) return swap ? l1.score : l0.score;
+  const human = outputs.find((o) => /real|human|genuine/i.test(String(o.label)));
+  if (human) return 1 - human.score;
+  return Math.max(...outputs.map((o) => o.score));
+}
+
+function chunkText(text, maxLen = 900) {
+  const chunks = [];
+  let cur = '';
+  for (const s of splitSentences(text)) {
+    if (!s) continue;
+    if (cur && cur.length + s.length + 1 > maxLen) { chunks.push(cur); cur = s; }
+    else cur = cur ? cur + ' ' + s : s;
+  }
+  if (cur.trim()) chunks.push(cur.trim());
+  return chunks.length ? chunks : [text.slice(0, maxLen)];
+}
+
+async function getClassifier(onProgress) {
+  if (state.classifier) return state.classifier;
+  if (state.loading) return state.loading;
+  state.loading = (async () => {
+    let mod = null, lastErr = null;
+    for (const url of [
+      'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3',
+      'https://unpkg.com/@huggingface/transformers@3'
+    ]) {
+      try { mod = await import(url); break; }
+      catch (e) { lastErr = e; }
+    }
+    if (!mod) throw new Error('Could not load Transformers.js from the CDN. ' + (lastErr && lastErr.message ? lastErr.message : ''));
+    const { pipeline, env } = mod;
+    if (env) {
+      env.allowLocalModels = false;
+      env.useBrowserCache = true;
+      try {
+        if (env.backends && env.backends.onnx && env.backends.onnx.wasm) {
+          env.backends.onnx.wasm.numThreads = Math.max(1, Math.min(4, navigator.hardwareConcurrency || 2));
+        }
+      } catch (_) {}
+    }
+    const clf = await pipeline('text-classification', MODEL_ID, {
+      dtype: 'q8',
+      progress_callback: onProgress
+    });
+    state.classifier = clf;
+    return clf;
+  })();
+  try { return await state.loading; }
+  finally { state.loading = null; }
+}
+
+const dlFiles = new Map();
+function modelProgress(p) {
+  if (!p) return;
+  const status = $('#modelStatus');
+  if (p.status === 'progress' && p.total) {
+    dlFiles.set(p.file || 'model', { loaded: p.loaded, total: p.total });
+    let loaded = 0, total = 0;
+    dlFiles.forEach((f) => { loaded += f.loaded; total += f.total; });
+    const pct = total ? (loaded / total) * 100 : 0;
+    $('#modelProgress').classList.remove('hide');
+    $('#modelBar').style.width = pct + '%';
+    status.textContent = `Downloading ${p.file || 'model files'} — ${pct.toFixed(0)}% (${(loaded / 1048576).toFixed(0)} / ${(total / 1048576).toFixed(0)} MB)`;
+  } else if (p.status === 'done' && p.file) {
+    status.textContent = `Ready: ${p.file}`;
+  } else if (p.status === 'initiate' && p.file) {
+    status.textContent = `Fetching ${p.file}…`;
+  }
+}
+
+async function loadModel() {
+  const btn = $('#modelLoad');
+  const status = $('#modelStatus');
+  btn.disabled = true;
+  btn.textContent = 'Loading…';
+  status.textContent = 'Fetching library and weights…';
+  dlFiles.clear();
+  $('#modelProgress').classList.remove('hide');
+  $('#modelBar').style.width = '0%';
+  try {
+    await getClassifier(modelProgress);
+    $('#modelBar').style.width = '100%';
+    status.textContent = 'Model ready — cached by the browser for offline use.';
+    btn.textContent = 'Model loaded';
+    $('#modelRun').disabled = false;
+    toast('Model ready');
+  } catch (err) {
+    console.error(err);
+    status.innerHTML = `<span style="color:var(--bad)">Could not load the model:</span> ${esc(err && err.message ? err.message : String(err))}. Check your connection or use the heuristics above.`;
+    btn.disabled = false;
+    btn.textContent = 'Retry model download';
+    $('#modelProgress').classList.add('hide');
+  }
+}
+
+async function runModel() {
+  const text = $('#aiText').value;
+  if (words(text).length < 40) { toast('Add at least ~40 words for the model.'); return; }
+  const runBtn = $('#modelRun');
+  const status = $('#modelStatus');
+  runBtn.disabled = true;
+  try {
+    if (!state.classifier) {
+      status.textContent = 'Loading model first…';
+      await getClassifier(modelProgress);
+    }
+    const chunks = chunkText(text, 900);
+    const outputs = [];
+    for (let i = 0; i < chunks.length; i++) {
+      status.textContent = `Analyzing chunk ${i + 1} of ${chunks.length}…`;
+      const res = await state.classifier(chunks[i], { top_k: null });
+      outputs.push(normalizeOutputs(res));
+      await tick();
+    }
+    const data = chunks.map((c, i) => ({ text: c, words: words(c).length, outputs: outputs[i] }));
+    const totalW = data.reduce((a, c) => a + c.words, 0) || 1;
+    const prob = data.reduce((a, c) => a + machineProb(c.outputs) * c.words, 0) / totalW;
+    state.model = { prob, chunks: data.map((c) => ({ text: c.text, words: c.words, p: machineProb(c.outputs), outputs: c.outputs })) };
+    status.textContent = `Model analysis complete (${chunks.length} chunk${chunks.length === 1 ? '' : 's'}).`;
+    renderModel();
+  } catch (err) {
+    console.error(err);
+    status.innerHTML = `<span style="color:var(--bad)">Model analysis failed:</span> ${esc(err && err.message ? err.message : String(err))}`;
+    toast('Model analysis failed');
+  } finally {
+    runBtn.disabled = false;
+  }
+}
+
+function modelVerdict(p) {
+  if (p < 0.35) return { label: 'Model leans human-written', cls: 'good' };
+  if (p < 0.65) return { label: 'Model is uncertain', cls: 'warn' };
+  return { label: 'Model leans AI-generated', cls: 'bad' };
+}
+
+function renderModel() {
+  const m = state.model;
+  if (!m) return;
+  const pct = m.prob * 100;
+  const v = modelVerdict(m.prob);
+  const col = pct >= 65 ? 'var(--bad)' : pct >= 35 ? 'var(--warn)' : 'var(--good)';
+  const first = m.chunks[0] && m.chunks[0].outputs ? m.chunks[0].outputs : [];
+  const raw = first.map((o) => `${esc(o.label)} ${(o.score * 100).toFixed(1)}%`).join(' · ');
+  const mapNote = first.some((o) => /label[_ ]?0|label[_ ]?1/i.test(String(o.label)))
+    ? `Interpreting ${state.swap ? 'LABEL_1' : 'LABEL_0'} as AI-generated${state.swap ? ' (swapped)' : ''}.`
+    : 'Labels interpreted from the model output.';
+
+  $('#modelSwap').classList.remove('hide');
+  $('#modelOut').innerHTML = `
+    <div class="result-head" style="gap:16px">
+      <div class="gauge" style="width:112px;height:112px">
+        <svg viewBox="0 0 120 120" style="width:112px;height:112px">
+          <circle class="track" cx="60" cy="60" r="52"></circle>
+          <circle class="fill" cx="60" cy="60" r="52" style="stroke:${col};stroke-dasharray:326.7;stroke-dashoffset:${326.7 * (1 - m.prob)}"></circle>
+        </svg>
+        <div class="gauge-val" style="font-size:27px"><span style="color:${col}">${Math.round(pct)}</span><small>% AI</small></div>
+      </div>
+      <div style="flex:1 1 280px">
+        <p class="verdict ${v.cls}" style="margin:0 0 3px;font-size:18px">${v.label}</p>
+        <div class="muted small">${mapNote} Raw output: ${raw || '—'}</div>
+        <div class="muted small" style="margin-top:6px">Model scores are sensitive to text length, editing and topic. They are not evidence on their own.</div>
+      </div>
+    </div>
+    <div class="tablewrap" style="margin-top:14px">
+      <table><thead><tr><th>Chunk</th><th>Words</th><th>P(AI)</th><th>Preview</th></tr></thead><tbody>
+        ${m.chunks.map((c, i) => `<tr>
+          <td class="mono">${i + 1}</td>
+          <td class="mono">${c.words}</td>
+          <td style="min-width:120px">
+            <div class="row" style="gap:7px;flex-wrap:nowrap">
+              <div class="track" style="flex:1;height:6px;background:var(--line);border-radius:99px;overflow:hidden">
+                <i style="display:block;height:100%;width:${Math.round(c.p * 100)}%;background:${c.p >= 0.65 ? 'var(--bad)' : c.p >= 0.35 ? 'var(--warn)' : 'var(--good)'}"></i>
+              </div>
+              <span class="mono small">${Math.round(c.p * 100)}%</span>
+            </div>
+          </td>
+          <td class="muted small">${esc(c.text.slice(0, 110))}${c.text.length > 110 ? '…' : ''}</td>
+        </tr>`).join('')}
+      </tbody></table>
+    </div>`;
+
+  const pill = $('#aiModelPill');
+  pill.hidden = false;
+  pill.textContent = `model: ${Math.round(pct)}% AI`;
+  pill.className = 'pill ' + (pct >= 65 ? 'bad' : pct >= 35 ? 'warn' : 'good');
+}
+
+/* ------------------------------------------------------------------ */
+/* Samples, wiring, init                                              */
+/* ------------------------------------------------------------------ */
+const SAMPLE_AI = `In today's fast-paced digital landscape, artificial intelligence has emerged as a pivotal force reshaping the way organizations operate. It is important to note that AI-driven solutions not only streamline workflows but also foster collaboration across diverse teams. Furthermore, the integration of robust frameworks enables businesses to unlock the potential of their data. Moreover, a holistic approach to implementation plays a crucial role in ensuring seamless adoption. In conclusion, navigating the complexities of this ever-evolving field requires a comprehensive understanding of both technology and human needs.`;
+
+const SAMPLE_HUMAN = `I've been messing with this thing for three weeks. Honestly? It's fine. Not great, not terrible — just fine. The setup took maybe twenty minutes, which surprised me, because the docs made it sound like I'd need a second monitor just to follow along. I didn't. I did, however, break it twice. Both times were my own fault. Once I deleted a config file by accident; the other time I forgot which port I had changed. You live and learn, I guess. Would I buy it again? Probably, but I'd read the release notes first.`;
+
+const PLAG_QUERY = `Artificial intelligence has emerged as a pivotal force reshaping the way organizations operate. AI-driven solutions streamline workflows and foster collaboration across diverse teams. Robust frameworks enable businesses to unlock the potential of their data.`;
+
+const PLAG_REF = `In today's fast-paced digital landscape, artificial intelligence has emerged as a pivotal force reshaping the way organizations operate. AI-driven solutions streamline workflows and foster collaboration across diverse teams. Robust frameworks enable businesses to unlock the potential of their data.`;
+
+async function copyText(t) {
+  try {
+    await navigator.clipboard.writeText(t);
+    toast('Copied to clipboard');
+  } catch (_) {
+    const ta = document.createElement('textarea');
+    ta.value = t;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); toast('Copied to clipboard'); }
+    catch (e) { toast('Copy failed — select the text manually'); }
+    ta.remove();
+  }
+}
+
+function init() {
+  /* theme */
+  let savedTheme = null, savedSearx = null, savedSwap = null;
+  try {
+    savedTheme = localStorage.getItem('theme');
+    savedSearx = localStorage.getItem('searxUrl');
+    savedSwap = localStorage.getItem('swapLabels');
+  } catch (_) {}
+  if (savedTheme) document.documentElement.dataset.theme = savedTheme;
+  if (savedSearx) $('#searxUrl').value = savedSearx;
+  state.swap = savedSwap === '1';
+
+  $('#themeBtn').addEventListener('click', () => {
+    const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem('theme', next); } catch (_) {}
+  });
+
+  /* tabs */
+  const views = { 'tab-ai': 'view-ai', 'tab-plag': 'view-plag', 'tab-help': 'view-help' };
+  Object.keys(views).forEach((tabId) => {
+    $('#' + tabId).addEventListener('click', () => {
+      Object.entries(views).forEach(([t, v]) => {
+        const on = t === tabId;
+        $('#' + t).setAttribute('aria-selected', String(on));
+        $('#' + v).classList.toggle('hide', !on);
+      });
+    });
+  });
+
+  /* AI tab */
+  const aiText = $('#aiText');
+  aiText.addEventListener('input', debounce(() => { updateCounts(); runAI(); }, 500));
+  $('#aiClear').addEventListener('click', () => { aiText.value = ''; updateCounts(); $('#aiResult').classList.add('hide'); aiText.focus(); });
+  $('#aiSampleAI').addEventListener('click', () => { aiText.value = SAMPLE_AI; updateCounts(); runAI(); });
+  $('#aiSampleHuman').addEventListener('click', () => { aiText.value = SAMPLE_HUMAN; updateCounts(); runAI(); });
+
+  /* plagiarism tab */
+  const plagText = $('#plagText');
+  plagText.addEventListener('input', updateCounts);
+  $('#plagClear').addEventListener('click', () => { plagText.value = ''; updateCounts(); $('#plagResult').classList.add('hide'); });
+  $('#plagDemo').addEventListener('click', () => {
+    plagText.value = PLAG_QUERY;
+    $('#refList').innerHTML = '';
+    refSeq = 0;
+    addRefDoc('Demo source article', PLAG_REF);
+    updateCounts();
+    toast('Demo loaded — press “Compare text”');
+  });
+  $('#addRef').addEventListener('click', () => addRefDoc());
+  $('#compareBtn').addEventListener('click', runPlagiarism);
+  $('#copyReport').addEventListener('click', () => copyText(summaryText()));
+  $('#exportJson').addEventListener('click', exportReport);
+  $('#printBtn').addEventListener('click', () => window.print());
+  $('#copyPhrases').addEventListener('click', () => {
+    const phrases = (state.plag && state.plag.phrases) || [];
+    if (!phrases.length) { toast('Compare a text first.'); return; }
+    copyText(phrases.map((p) => '"' + p + '"').join('\n'));
+  });
+  $('#openAllDdg').addEventListener('click', () => {
+    const phrases = (state.plag && state.plag.phrases) || [];
+    if (!phrases.length) { toast('Compare a text first.'); return; }
+    phrases.forEach((p) => window.open(searchLinks(p).ddg, '_blank', 'noopener'));
+    toast('Opening ' + phrases.length + ' searches (allow pop-ups if blocked)');
+  });
+  $('#webCheck').addEventListener('click', checkPhrases);
+
+  /* model */
+  $('#modelLoad').addEventListener('click', loadModel);
+  $('#modelRun').addEventListener('click', runModel);
+  $('#modelSwap').addEventListener('click', () => {
+    state.swap = !state.swap;
+    try { localStorage.setItem('swapLabels', state.swap ? '1' : '0'); } catch (_) {}
+    if (state.model) {
+      const data = state.model.chunks.map((c) => ({ words: c.words, p: machineProb(c.outputs) }));
+      const totalW = data.reduce((a, c) => a + c.words, 0) || 1;
+      state.model.prob = data.reduce((a, c) => a + c.p * c.words, 0) / totalW;
+      state.model.chunks.forEach((c) => { c.p = machineProb(c.outputs); });
+      renderModel();
+      toast('Label mapping swapped');
+    }
+  });
+
+  /* first reference + counters */
+  addRefDoc();
+  updateCounts();
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
