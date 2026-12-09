@@ -283,7 +283,7 @@
         <div>
           <h2 style="margin:0">On-device classifier <span class="pill" style="margin-left:6px">optional</span></h2>
           <div class="sub" style="margin:2px 0 0">
-            RoBERTa-based detector trained on the RAID benchmark (ChatGPT, GPT-4, Llama-2, Mistral, Cohere), executed locally with WebAssembly. Downloads the weights once (~126&nbsp;MB) from the Hugging Face CDN, then runs offline. Only the weights are downloaded — your text is never sent anywhere. The <strong>combined verdict</strong> fuses this score with the style analysis so a lone model spike is reported as uncertain, not a confident accusation.
+            RoBERTa-based detector trained on the RAID benchmark (ChatGPT, GPT-4, Llama-2, Mistral, Cohere), executed locally with WebAssembly. Downloads the weights once (~126&nbsp;MB) from the Hugging Face CDN, then runs offline. Only the weights are downloaded — your text is never sent anywhere. The <strong>entire text</strong> is passed to the model in one call; longer input is truncated to the model's 512-token window. The <strong>combined verdict</strong> then fuses this score with the style analysis so a lone model spike is reported as uncertain, not a confident accusation.
           </div>
         </div>
       </div>
@@ -299,8 +299,8 @@
         <summary>Offline use &amp; troubleshooting</summary>
         <p>After the first successful load the browser caches the model files, so later runs work without a connection. If your network blocks the CDN, you can host the model yourself: download the ONNX files from <span class="mono">huggingface.co/onnx-community/tmr-ai-text-detector-ONNX</span> and serve them from a local web server, then edit <span class="mono">MODEL_ID</span> in this file to that URL.</p>
         <p>Detector models are imperfect: they flag polished human writing and miss edited AI text. Treat the score as one weak signal among several.</p>
-        <p>Model: TMR (Target Mining RoBERTa), MIT-licensed, trained on the RAID benchmark. Published RAID evaluation: 97.4% accuracy and 2.6% false-positive rate on 100k held-out samples. In this app it is measured on RAID test samples: it scores modern AI text from ChatGPT, GPT-4, Llama-2, Mistral and Cohere at 0.90–0.99, and human academic abstracts near 0.01. It is less reliable on code, very short text, and casual or literary prose, which is why the combined verdict also weighs the style metrics.</p>
-        <p>The tool is built for prose. Code, poetry and texts under ~80 words should be treated as low-confidence regardless of the score.</p>
+        <p>Model: TMR (Target Mining RoBERTa), MIT-licensed, trained on the RAID benchmark. The model card defines label 0 as <span class="mono">human</span> and label 1 as <span class="mono">ai</span>, with a 0.5 decision threshold; this app uses the <span class="mono">ai</span> score and that exact cutoff. Published RAID evaluation: 97.4% accuracy and 2.6% false-positive rate on 100k held-out samples. In this app it is measured on RAID test samples: modern AI text from ChatGPT, GPT-4, Llama-2, Mistral and Cohere scores 0.90–0.99, human academic abstracts near 0.01. It is less reliable on code, very short text, and casual or literary prose, which is why the combined verdict also weighs the style metrics.</p>
+        <p>RoBERTa reads up to 512 tokens (roughly 350–400 English words). Longer text is truncated, not chunked, so the score reflects the opening portion of a long document. The tool is built for prose; code, poetry and texts under ~80 words should be treated as low-confidence regardless of the score.</p>
       </details>
     </div>
   </section>
@@ -1081,7 +1081,10 @@ function exportReport() {
       formulaicPhrases: state.ai.formulaHits
     } : null,
     model: state.model ? {
-      probabilityAI: state.model.prob, chunks: state.model.chunks.map((c) => ({ words: c.words, probabilityAI: c.p }))
+      probabilityAI: state.model.prob,
+      words: state.model.words,
+      decisionThreshold: 0.5,
+      raw: state.model.outputs
     } : null,
     plagiarism: state.plag ? {
       coveragePercent: Math.round(state.plag.coverage), matchedWords: state.plag.matchedWords,
@@ -1120,22 +1123,12 @@ function machineProb(outputs, swap = state.swap) {
   if (ai) return ai.score;
   const l0 = outputs.find((o) => /^label[_ ]?0$/.test(label(o)));
   const l1 = outputs.find((o) => /^label[_ ]?1$/.test(label(o)));
-  if (l0 && l1) return swap ? l1.score : l0.score;
+  // TMR's published convention is 0 = human, 1 = ai. Follow it for models that
+  // expose only LABEL_0 / LABEL_1; the Swap labels button flips the mapping.
+  if (l0 && l1) return swap ? l0.score : l1.score;
   const human = outputs.find((o) => /^(real|human|genuine)\b/.test(label(o)));
   if (human) return 1 - human.score;
   return Math.max(...outputs.map((o) => o.score));
-}
-
-function chunkText(text, maxLen = 900) {
-  const chunks = [];
-  let cur = '';
-  for (const s of splitSentences(text)) {
-    if (!s) continue;
-    if (cur && cur.length + s.length + 1 > maxLen) { chunks.push(cur); cur = s; }
-    else cur = cur ? cur + ' ' + s : s;
-  }
-  if (cur.trim()) chunks.push(cur.trim());
-  return chunks.length ? chunks : [text.slice(0, maxLen)];
 }
 
 async function getClassifier(onProgress) {
@@ -1228,19 +1221,14 @@ async function runModel() {
       status.textContent = 'Loading model first…';
       await getClassifier(modelProgress);
     }
-    const chunks = chunkText(text, 900);
-    const outputs = [];
-    for (let i = 0; i < chunks.length; i++) {
-      status.textContent = `Analyzing chunk ${i + 1} of ${chunks.length}…`;
-      const res = await state.classifier(chunks[i], { top_k: null });
-      outputs.push(normalizeOutputs(res));
-      await tick();
-    }
-    const data = chunks.map((c, i) => ({ text: c, words: words(c).length, outputs: outputs[i] }));
-    const totalW = data.reduce((a, c) => a + c.words, 0) || 1;
-    const prob = data.reduce((a, c) => a + machineProb(c.outputs) * c.words, 0) / totalW;
-    state.model = { prob, chunks: data.map((c) => ({ text: c.text, words: c.words, p: machineProb(c.outputs), outputs: c.outputs })) };
-    status.textContent = `Model analysis complete (${chunks.length} chunk${chunks.length === 1 ? '' : 's'}).`;
+    status.textContent = 'Analyzing the full text…';
+    // Feed the entire text to the model in one call. We do not split it; the
+    // tokenizer truncates to the model's 512-token window.
+    const res = await state.classifier(text, { top_k: null });
+    const outputs = normalizeOutputs(res);
+    const prob = machineProb(outputs);
+    state.model = { prob, text, words: words(text).length, outputs };
+    status.textContent = `Model analysis complete (${state.model.words.toLocaleString()} words; model window ~512 tokens).`;
     renderModel();
   } catch (err) {
     console.error(err);
@@ -1252,9 +1240,9 @@ async function runModel() {
 }
 
 function modelVerdict(p) {
-  if (p < 0.20) return { label: 'Classifier leans human-written', cls: 'good' };
-  if (p < 0.80) return { label: 'Classifier is uncertain', cls: 'warn' };
-  return { label: 'Classifier leans AI-generated', cls: 'bad' };
+  // TMR model card: label 0 = human, label 1 = ai, decision threshold 0.5.
+  if (p >= 0.5) return { label: 'Classifier: AI-generated', cls: 'bad' };
+  return { label: 'Classifier: human-written', cls: 'good' };
 }
 
 // Fuse the classifier with the style metrics. A lone model spike is reported as
@@ -1263,7 +1251,7 @@ function modelVerdict(p) {
 function combinedAssessment(modelP, heurScore) {
   const m = modelP * 100;
   const h = heurScore;
-  const modelAI = m >= 80, modelHuman = m <= 20;
+  const modelAI = m >= 50, modelHuman = m < 50;
   const heurAI = h >= 50, heurHuman = h <= 30;
   if (modelAI && heurAI) {
     const strong = m >= 90 && h >= 65;
@@ -1312,13 +1300,13 @@ function renderModel() {
   if (!m) return;
   const pct = m.prob * 100;
   const v = modelVerdict(m.prob);
-  const col = pct >= 80 ? 'var(--bad)' : pct >= 20 ? 'var(--warn)' : 'var(--good)';
-  const first = m.chunks[0] && m.chunks[0].outputs ? m.chunks[0].outputs : [];
+  const col = pct >= 50 ? 'var(--bad)' : 'var(--good)';
+  const first = m.outputs || [];
   const raw = first.map((o) => `${esc(o.label)} ${(o.score * 100).toFixed(1)}%`).join(' · ');
   const generic = first.some((o) => /^label[_ ]?\d+$/i.test(String(o.label)));
   const humanAi = first.some((o) => /human|real/i.test(String(o.label))) && first.some((o) => /^(ai|fake)\b/i.test(String(o.label)));
   const mapNote = humanAi
-    ? 'Labels: AI = AI-generated, Human = human-written.'
+    ? 'Published labels: ai = label 1, human = label 0; decision threshold 0.5.'
     : generic
       ? `Interpreting ${state.swap ? 'LABEL_1' : 'LABEL_0'} as AI-generated${state.swap ? ' (swapped)' : ''}.`
       : 'Labels interpreted from the model output.';
@@ -1356,28 +1344,14 @@ function renderModel() {
         <div class="muted small" style="margin-top:6px">Model scores are sensitive to text length, editing and topic. They are not evidence on their own.</div>
       </div>
     </div>
-    <div class="tablewrap" style="margin-top:14px">
-      <table><thead><tr><th>Chunk</th><th>Words</th><th>P(AI)</th><th>Preview</th></tr></thead><tbody>
-        ${m.chunks.map((c, i) => `<tr>
-          <td class="mono">${i + 1}</td>
-          <td class="mono">${c.words}</td>
-          <td style="min-width:120px">
-            <div class="row" style="gap:7px;flex-wrap:nowrap">
-              <div class="track" style="flex:1;height:6px;background:var(--line);border-radius:99px;overflow:hidden">
-                <i style="display:block;height:100%;width:${Math.round(c.p * 100)}%;background:${c.p >= 0.8 ? 'var(--bad)' : c.p >= 0.2 ? 'var(--warn)' : 'var(--good)'}"></i>
-              </div>
-              <span class="mono small">${Math.round(c.p * 100)}%</span>
-            </div>
-          </td>
-          <td class="muted small">${esc(c.text.slice(0, 110))}${c.text.length > 110 ? '…' : ''}</td>
-        </tr>`).join('')}
-      </tbody></table>
+    <div class="muted small" style="margin-top:12px">
+      Analyzed <b>${m.words.toLocaleString()}</b> words in one pass. RoBERTa reads up to ~512 tokens (~350–400 words); longer text is truncated to that window.
     </div>`;
 
   const pill = $('#aiModelPill');
   pill.hidden = false;
   pill.textContent = `model: ${Math.round(pct)}% AI`;
-  pill.className = 'pill ' + (pct >= 80 ? 'bad' : pct >= 20 ? 'warn' : 'good');
+  pill.className = 'pill ' + (pct >= 50 ? 'bad' : 'good');
 }
 
 /* ------------------------------------------------------------------ */
@@ -1482,10 +1456,7 @@ function init() {
     state.swap = !state.swap;
     try { localStorage.setItem('swapLabels', state.swap ? '1' : '0'); } catch (_) {}
     if (state.model) {
-      const data = state.model.chunks.map((c) => ({ words: c.words, p: machineProb(c.outputs) }));
-      const totalW = data.reduce((a, c) => a + c.words, 0) || 1;
-      state.model.prob = data.reduce((a, c) => a + c.p * c.words, 0) / totalW;
-      state.model.chunks.forEach((c) => { c.p = machineProb(c.outputs); });
+      state.model.prob = machineProb(state.model.outputs);
       renderModel();
       toast('Label mapping swapped');
     }

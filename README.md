@@ -99,18 +99,18 @@ Then set **Settings → Pages → Source** to **GitHub Actions**.
 
 Each heuristic produces a 0–100 % "machine-like" value. The values are combined with fixed weights (formulaic phrases 18 %, burstiness 16 %, uniformity 14 %, lexical diversity 12 %, transitions 10 %, and smaller weights for the rest). Signals that need more text — lexical diversity and paragraph uniformity — are down-weighted or skipped for short samples.
 
-The optional model scores the text in ~900-character chunks and averages the per-chunk probability, weighted by chunk length.
+The optional model receives the **entire text in a single call**. TMR is a RoBERTa model with a 512-token window (roughly 350–400 English words), so longer input is truncated to that window by the tokenizer — the app does not split the text into chunks. The score therefore reflects the opening portion of a long document.
 
 ### Combined verdict
 
 The classifier alone is not reliable enough to accuse anyone, so the app fuses it with the style metrics:
 
-| Classifier | Style metrics | Verdict |
+| Classifier (0.5 cutoff) | Style metrics | Verdict |
 |---|---|---|
-| ≥ 80 % AI | ≥ 50 / 100 | **AI-generated likely** (strong if ≥ 90 % and ≥ 65) |
-| ≤ 20 % AI | ≤ 30 / 100 | **Human-written likely** |
-| ≥ 80 % AI | ≤ 30 / 100 | **Conflicting — uncertain** (formal/edited human writing) |
-| ≤ 20 % AI | ≥ 50 / 100 | **Conflicting — uncertain** (short/unusual text) |
+| ≥ 50 % AI | ≥ 50 / 100 | **AI-generated likely** (strong if ≥ 90 % and ≥ 65) |
+| < 50 % AI | ≤ 30 / 100 | **Human-written likely** |
+| ≥ 50 % AI | ≤ 30 / 100 | **Conflicting — uncertain** (formal/edited human writing) |
+| < 50 % AI | ≥ 50 / 100 | **Conflicting — uncertain** (short/unusual text) |
 | one AI-leaning, other inconclusive | | **Some AI-like signals — review** (medium) |
 | one human-leaning, other inconclusive | | **Mostly human-like signals** (medium) |
 
@@ -132,8 +132,8 @@ On held-out RAID test text the classifier scored modern AI generations at **0.90
 - AI detection is probabilistic. Style-based detectors produce false positives (formal, academic, translated writing) and false negatives (edited AI text). **Never use a score as sole evidence of authorship.**
 - Plagiarism matching only covers the references you paste. It finds shared word sequences; paraphrasing with changed vocabulary will not be caught.
 - The web check sends the quoted phrase to the search engine you choose. Use a self-hosted SearXNG instance for sensitive text.
-- The classifier outputs `AI` and `Human`; the UI treats `AI` as the AI probability. Models that expose only `LABEL_0` / `LABEL_1` fall back to `LABEL_0` = AI, with a **Swap labels** button if that is reversed.
-- **Confidence tiers:** the classifier is grouped into *leans human* (≤ 20 % AI), *uncertain* (20–80 %) and *leans AI* (≥ 80 %). The combined verdict then requires agreement with the style metrics before it reports medium-to-strong confidence.
+- TMR's config defines label 0 = `human` and label 1 = `ai`. The app uses the **`ai` score** and the model card's **0.5 decision threshold**. Models that expose only `LABEL_0` / `LABEL_1` are read with the same convention (`LABEL_1` = AI), with a **Swap labels** button if a model uses the reverse.
+- **Decision threshold:** per the model card, ≥ 50 % AI means AI-generated and < 50 % means human-written. The combined verdict then requires agreement with the style metrics before it reports medium-to-strong confidence.
 
 ## Tech
 
