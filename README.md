@@ -2,6 +2,8 @@
 
 A single-file, browser-based tool that estimates whether text looks AI-generated and checks it for overlap with reference documents — **without uploading your text anywhere**.
 
+**Live:** https://ranadheer-senani.github.io/AI-Detection-and-plag-checker/
+
 ![Screenshot](assets/screenshot.jpg)
 
 ## Features
@@ -26,11 +28,29 @@ python3 -m http.server 8000
 
 Serving over `localhost` gives the optional model and SearXNG features a normal browser origin.
 
-## Deploy with GitHub Pages
+## GitHub Pages
 
-1. Push this repository to GitHub (branch `main`).
-2. Open **Settings → Pages** in the repository.
-3. Under **Build and deployment**, set **Source** to `Deploy from a branch`.
+This repository is already published with GitHub Pages from the **`gh-pages`** branch:
+
+**https://ranadheer-senani.github.io/AI-Detection-and-plag-checker/**
+
+`index.html`, `.nojekyll` and `assets/` sit at the root of `gh-pages`, so the site is served as-is.
+
+### Updating the site
+
+`gh-pages` mirrors `main`. After pushing changes to `main`, publish them with:
+
+```bash
+git push origin main:gh-pages
+```
+
+Alternatively, point Pages at `main` once: **Settings → Pages → Source → Deploy from a branch → `main` / `(root)`**. Then every push to `main` deploys automatically.
+
+### Fresh deploy (new repository)
+
+1. Push the repository to GitHub.
+2. Open **Settings → Pages**.
+3. Set **Source** to `Deploy from a branch`.
 4. Choose branch **`main`** and folder **`/ (root)`**, then click **Save**.
 5. Wait for the deployment (usually under a minute). The site will be at:
 
