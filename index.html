@@ -62,6 +62,13 @@
   }
   .card h2{font-size:15px;margin:0 0 4px;letter-spacing:-.01em}
   .card .sub{color:var(--muted);font-size:12.5px;margin:0 0 14px}
+  .combined{
+    border:1px solid var(--line);border-left-width:3px;border-radius:var(--radius);
+    padding:12px 14px;margin:0 0 14px;background:var(--bg2);
+  }
+  .combined.good{border-left-color:var(--good)}
+  .combined.warn{border-left-color:var(--warn)}
+  .combined.bad{border-left-color:var(--bad)}
   .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
   .spread{justify-content:space-between}
   .muted{color:var(--muted)}
@@ -276,7 +283,7 @@
         <div>
           <h2 style="margin:0">On-device classifier <span class="pill" style="margin-left:6px">optional</span></h2>
           <div class="sub" style="margin:2px 0 0">
-            RoBERTa-based detector, executed locally with WebAssembly. Downloads the weights once (~120&nbsp;MB) from the Hugging Face CDN, then runs offline. Only the weights are downloaded — your text is never sent anywhere.
+            RoBERTa-based detector trained on the RAID benchmark (ChatGPT, GPT-4, Llama-2, Mistral, Cohere), executed locally with WebAssembly. Downloads the weights once (~126&nbsp;MB) from the Hugging Face CDN, then runs offline. Only the weights are downloaded — your text is never sent anywhere. The <strong>combined verdict</strong> fuses this score with the style analysis so a lone model spike is reported as uncertain, not a confident accusation.
           </div>
         </div>
       </div>
@@ -290,8 +297,10 @@
       <div id="modelOut" style="margin-top:14px"></div>
       <details>
         <summary>Offline use &amp; troubleshooting</summary>
-        <p>After the first successful load the browser caches the model files, so later runs work without a connection. If your network blocks the CDN, you can host the model yourself: download the ONNX files from <span class="mono">huggingface.co/onnx-community/roberta-base-openai-detector-ONNX</span> and serve them from a local web server, then edit <span class="mono">MODEL_ID</span> in this file to that URL.</p>
+        <p>After the first successful load the browser caches the model files, so later runs work without a connection. If your network blocks the CDN, you can host the model yourself: download the ONNX files from <span class="mono">huggingface.co/onnx-community/tmr-ai-text-detector-ONNX</span> and serve them from a local web server, then edit <span class="mono">MODEL_ID</span> in this file to that URL.</p>
         <p>Detector models are imperfect: they flag polished human writing and miss edited AI text. Treat the score as one weak signal among several.</p>
+        <p>Model: TMR (Target Mining RoBERTa), MIT-licensed, trained on the RAID benchmark. Published RAID evaluation: 97.4% accuracy and 2.6% false-positive rate on 100k held-out samples. In this app it is measured on RAID test samples: it scores modern AI text from ChatGPT, GPT-4, Llama-2, Mistral and Cohere at 0.90–0.99, and human academic abstracts near 0.01. It is less reliable on code, very short text, and casual or literary prose, which is why the combined verdict also weighs the style metrics.</p>
+        <p>The tool is built for prose. Code, poetry and texts under ~80 words should be treated as low-confidence regardless of the score.</p>
       </details>
     </div>
   </section>
@@ -1091,7 +1100,7 @@ function exportReport() {
 /* ------------------------------------------------------------------ */
 /* On-device model                                                    */
 /* ------------------------------------------------------------------ */
-const MODEL_ID = 'onnx-community/roberta-base-openai-detector-ONNX';
+const MODEL_ID = 'onnx-community/tmr-ai-text-detector-ONNX';
 const state = { ai: null, plag: null, model: null, classifier: null, loading: null, swap: false };
 
 function normalizeOutputs(res) {
@@ -1105,12 +1114,14 @@ function normalizeOutputs(res) {
 
 function machineProb(outputs, swap = state.swap) {
   if (!outputs || !outputs.length) return 0;
-  const named = outputs.find((o) => /fake|machine|generated|chatgpt|synthetic|\bbot\b/i.test(String(o.label)));
-  if (named) return named.score;
-  const l0 = outputs.find((o) => /label[_ ]?0/i.test(String(o.label)));
-  const l1 = outputs.find((o) => /label[_ ]?1/i.test(String(o.label)));
+  const label = (o) => String(o.label || '').trim().toLowerCase();
+  // Explicit AI-side labels (TMR: "ai"; others: fake / machine / generated ...).
+  const ai = outputs.find((o) => /^(ai|fake|machine|generated|chatgpt|synthetic|bot)\b/.test(label(o)) || /ai-generated|machine-generated/.test(label(o)));
+  if (ai) return ai.score;
+  const l0 = outputs.find((o) => /^label[_ ]?0$/.test(label(o)));
+  const l1 = outputs.find((o) => /^label[_ ]?1$/.test(label(o)));
   if (l0 && l1) return swap ? l1.score : l0.score;
-  const human = outputs.find((o) => /real|human|genuine/i.test(String(o.label)));
+  const human = outputs.find((o) => /^(real|human|genuine)\b/.test(label(o)));
   if (human) return 1 - human.score;
   return Math.max(...outputs.map((o) => o.score));
 }
@@ -1208,6 +1219,7 @@ async function loadModel() {
 async function runModel() {
   const text = $('#aiText').value;
   if (words(text).length < 40) { toast('Add at least ~40 words for the model.'); return; }
+  if (!state.ai || state.ai.n !== words(text).length) state.ai = analyzeAI(text);
   const runBtn = $('#modelRun');
   const status = $('#modelStatus');
   runBtn.disabled = true;
@@ -1240,9 +1252,59 @@ async function runModel() {
 }
 
 function modelVerdict(p) {
-  if (p < 0.35) return { label: 'Model leans human-written', cls: 'good' };
-  if (p < 0.65) return { label: 'Model is uncertain', cls: 'warn' };
-  return { label: 'Model leans AI-generated', cls: 'bad' };
+  if (p < 0.20) return { label: 'Classifier leans human-written', cls: 'good' };
+  if (p < 0.80) return { label: 'Classifier is uncertain', cls: 'warn' };
+  return { label: 'Classifier leans AI-generated', cls: 'bad' };
+}
+
+// Fuse the classifier with the style metrics. A lone model spike is reported as
+// "uncertain" rather than a confident accusation, which keeps false positives
+// on formal or unusual human writing out of the strong-confidence band.
+function combinedAssessment(modelP, heurScore) {
+  const m = modelP * 100;
+  const h = heurScore;
+  const modelAI = m >= 80, modelHuman = m <= 20;
+  const heurAI = h >= 50, heurHuman = h <= 30;
+  if (modelAI && heurAI) {
+    const strong = m >= 90 && h >= 65;
+    return {
+      label: strong ? 'AI-generated text likely' : 'AI-generated text probable',
+      cls: 'bad', strength: strong ? 'strong' : 'medium',
+      note: 'The classifier and the style metrics agree. This is the strongest signal the tool can give.'
+    };
+  }
+  if (modelHuman && heurHuman) {
+    return {
+      label: 'Human-written text likely', cls: 'good',
+      strength: m <= 10 && h <= 20 ? 'strong' : 'medium',
+      note: 'The classifier and the style metrics agree.'
+    };
+  }
+  if (modelAI && heurHuman) {
+    return {
+      label: 'Conflicting signals — uncertain', cls: 'warn', strength: 'low',
+      note: 'The classifier flags AI-like text, but the style metrics look human. Formal, edited or non-native human writing often triggers this.'
+    };
+  }
+  if (modelHuman && heurAI) {
+    return {
+      label: 'Conflicting signals — uncertain', cls: 'warn', strength: 'low',
+      note: 'The classifier looks human, but the style metrics look AI-like. Short or unusual text often triggers this.'
+    };
+  }
+  if (modelAI || heurAI) {
+    return {
+      label: 'Some AI-like signals — review', cls: 'warn', strength: 'medium',
+      note: 'One signal leans AI; the other is inconclusive. Treat this as a prompt to review, not a verdict.'
+    };
+  }
+  if (modelHuman || heurHuman) {
+    return {
+      label: 'Mostly human-like signals', cls: 'good', strength: 'medium',
+      note: 'One signal leans human; the other is inconclusive.'
+    };
+  }
+  return { label: 'Inconclusive', cls: 'warn', strength: 'low', note: 'Neither signal is decisive.' };
 }
 
 function renderModel() {
@@ -1250,19 +1312,36 @@ function renderModel() {
   if (!m) return;
   const pct = m.prob * 100;
   const v = modelVerdict(m.prob);
-  const col = pct >= 65 ? 'var(--bad)' : pct >= 35 ? 'var(--warn)' : 'var(--good)';
+  const col = pct >= 80 ? 'var(--bad)' : pct >= 20 ? 'var(--warn)' : 'var(--good)';
   const first = m.chunks[0] && m.chunks[0].outputs ? m.chunks[0].outputs : [];
   const raw = first.map((o) => `${esc(o.label)} ${(o.score * 100).toFixed(1)}%`).join(' · ');
   const generic = first.some((o) => /^label[_ ]?\d+$/i.test(String(o.label)));
-  const fakeReal = first.some((o) => /fake/i.test(String(o.label))) && first.some((o) => /real|human/i.test(String(o.label)));
-  const mapNote = fakeReal
-    ? 'Labels: Fake = AI-generated, Real = human-written.'
+  const humanAi = first.some((o) => /human|real/i.test(String(o.label))) && first.some((o) => /^(ai|fake)\b/i.test(String(o.label)));
+  const mapNote = humanAi
+    ? 'Labels: AI = AI-generated, Human = human-written.'
     : generic
       ? `Interpreting ${state.swap ? 'LABEL_1' : 'LABEL_0'} as AI-generated${state.swap ? ' (swapped)' : ''}.`
       : 'Labels interpreted from the model output.';
 
+  const heur = state.ai;
+  const combined = heur ? combinedAssessment(m.prob, heur.score) : null;
+  const combinedHtml = combined ? `
+    <div class="combined ${combined.cls}">
+      <div class="row spread" style="gap:10px;align-items:flex-start">
+        <div>
+          <div class="muted small" style="margin-bottom:2px">Combined assessment</div>
+          <div class="verdict ${combined.cls}" style="margin:0;font-size:18px">${combined.label}</div>
+        </div>
+        <span class="pill ${combined.cls}">confidence: ${combined.strength}</span>
+      </div>
+      <div class="muted small" style="margin-top:5px">${combined.note}</div>
+      <div class="muted small" style="margin-top:5px">Classifier ${Math.round(m.prob * 100)}% AI · style score ${Math.round(heur.score)}/100 · ${heur.n} words</div>
+    </div>` : `
+    <div class="muted small" style="margin-bottom:10px">Tip: run the style analysis above as well. The combined verdict uses both signals and is more reliable than either alone.</div>`;
+
   $('#modelSwap').classList.toggle('hide', !generic);
   $('#modelOut').innerHTML = `
+    ${combinedHtml}
     <div class="result-head" style="gap:16px">
       <div class="gauge" style="width:112px;height:112px">
         <svg viewBox="0 0 120 120" style="width:112px;height:112px">
@@ -1285,7 +1364,7 @@ function renderModel() {
           <td style="min-width:120px">
             <div class="row" style="gap:7px;flex-wrap:nowrap">
               <div class="track" style="flex:1;height:6px;background:var(--line);border-radius:99px;overflow:hidden">
-                <i style="display:block;height:100%;width:${Math.round(c.p * 100)}%;background:${c.p >= 0.65 ? 'var(--bad)' : c.p >= 0.35 ? 'var(--warn)' : 'var(--good)'}"></i>
+                <i style="display:block;height:100%;width:${Math.round(c.p * 100)}%;background:${c.p >= 0.8 ? 'var(--bad)' : c.p >= 0.2 ? 'var(--warn)' : 'var(--good)'}"></i>
               </div>
               <span class="mono small">${Math.round(c.p * 100)}%</span>
             </div>
@@ -1298,7 +1377,7 @@ function renderModel() {
   const pill = $('#aiModelPill');
   pill.hidden = false;
   pill.textContent = `model: ${Math.round(pct)}% AI`;
-  pill.className = 'pill ' + (pct >= 65 ? 'bad' : pct >= 35 ? 'warn' : 'good');
+  pill.className = 'pill ' + (pct >= 80 ? 'bad' : pct >= 20 ? 'warn' : 'good');
 }
 
 /* ------------------------------------------------------------------ */

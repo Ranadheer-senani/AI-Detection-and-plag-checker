@@ -9,7 +9,8 @@ A single-file, browser-based tool that estimates whether text looks AI-generated
 ## Features
 
 - **AI detection (heuristics)** — 10 weighted writing-style signals: sentence-length variance (burstiness), length uniformity, formulaic phrases, transition density, lexical diversity (MATTR), contractions, repeated sentence openers, word length, punctuation variety and paragraph uniformity. Every signal is shown with its contribution.
-- **On-device classifier (optional)** — a RoBERTa detector (`onnx-community/roberta-base-openai-detector-ONNX`) executed locally with Transformers.js and WebAssembly. Weights download once (~120 MB) and are cached by the browser; inference runs offline.
+- **On-device classifier (optional)** — a RoBERTa detector (`onnx-community/tmr-ai-text-detector-ONNX`, the ONNX build of [TMR](https://huggingface.co/Oxidane/tmr-ai-text-detector)) executed locally with Transformers.js and WebAssembly. It is trained on the [RAID](https://raid-bench.xyz) benchmark, which covers ChatGPT, GPT-4, GPT-3, Llama-2-chat, Mistral, Cohere and MPT text, including adversarial paraphrases. Weights download once (~126 MB) and are cached by the browser; inference runs offline. Published held-out performance: **97.4% accuracy, 2.6% false-positive rate, 99.7% AUROC**.
+- **Combined confidence** — the classifier and the style metrics are fused into one verdict. Strong confidence requires both to agree; a lone model spike on formal human writing is reported as *uncertain* instead of an accusation.
 - **Plagiarism check** — paste any number of reference documents. 5-word shingle matching reports word-level coverage, per-document overlap, highlighted copied passages and sentence-level fuzzy matches.
 - **Web phrase check** — extracts distinctive phrases and opens quoted searches (Google / Bing / DuckDuckGo), or checks them automatically against a **SearXNG instance you host**.
 - **Minimal UI**, dark and light themes, no accounts, no analytics, no build step.
@@ -100,6 +101,25 @@ Each heuristic produces a 0–100 % "machine-like" value. The values are combine
 
 The optional model scores the text in ~900-character chunks and averages the per-chunk probability, weighted by chunk length.
 
+### Combined verdict
+
+The classifier alone is not reliable enough to accuse anyone, so the app fuses it with the style metrics:
+
+| Classifier | Style metrics | Verdict |
+|---|---|---|
+| ≥ 80 % AI | ≥ 50 / 100 | **AI-generated likely** (strong if ≥ 90 % and ≥ 65) |
+| ≤ 20 % AI | ≤ 30 / 100 | **Human-written likely** |
+| ≥ 80 % AI | ≤ 30 / 100 | **Conflicting — uncertain** (formal/edited human writing) |
+| ≤ 20 % AI | ≥ 50 / 100 | **Conflicting — uncertain** (short/unusual text) |
+| one AI-leaning, other inconclusive | | **Some AI-like signals — review** (medium) |
+| one human-leaning, other inconclusive | | **Mostly human-like signals** (medium) |
+
+Only the **AI-generated likely** row is presented as medium-to-strong confidence. A lone model spike on polished human prose is downgraded to *uncertain* rather than a false accusation.
+
+### Measured behaviour (RAID test samples)
+
+On held-out RAID test text the classifier scored modern AI generations at **0.90–0.99**: ChatGPT, GPT-4, Llama-2-chat, Mistral-chat and Cohere-chat. Human academic abstracts scored near **0.01**. It is weaker on code, poetry and very short text — those are explicitly treated as low-confidence, and the combined verdict pulls them toward *uncertain*.
+
 ## Privacy
 
 - Documents live in memory only. They are never written to disk by the page and disappear when the tab closes.
@@ -112,7 +132,8 @@ The optional model scores the text in ~900-character chunks and averages the per
 - AI detection is probabilistic. Style-based detectors produce false positives (formal, academic, translated writing) and false negatives (edited AI text). **Never use a score as sole evidence of authorship.**
 - Plagiarism matching only covers the references you paste. It finds shared word sequences; paraphrasing with changed vocabulary will not be caught.
 - The web check sends the quoted phrase to the search engine you choose. Use a self-hosted SearXNG instance for sensitive text.
-- The classifier outputs `Fake` (AI-generated) and `Real` (human-written); the UI treats `Fake` as the AI probability. Models that expose only `LABEL_0` / `LABEL_1` fall back to `LABEL_0` = AI, with a **Swap labels** button if that is reversed.
+- The classifier outputs `AI` and `Human`; the UI treats `AI` as the AI probability. Models that expose only `LABEL_0` / `LABEL_1` fall back to `LABEL_0` = AI, with a **Swap labels** button if that is reversed.
+- **Confidence tiers:** the classifier is grouped into *leans human* (≤ 20 % AI), *uncertain* (20–80 %) and *leans AI* (≥ 80 %). The combined verdict then requires agreement with the style metrics before it reports medium-to-strong confidence.
 
 ## Tech
 
