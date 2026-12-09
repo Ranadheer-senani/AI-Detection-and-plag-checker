@@ -9,7 +9,7 @@ A single-file, browser-based tool that estimates whether text looks AI-generated
 ## Features
 
 - **AI detection (heuristics)** — 10 weighted writing-style signals: sentence-length variance (burstiness), length uniformity, formulaic phrases, transition density, lexical diversity (MATTR), contractions, repeated sentence openers, word length, punctuation variety and paragraph uniformity. Every signal is shown with its contribution.
-- **On-device classifier (optional)** — a RoBERTa detector (`Xenova/roberta-base-openai-detector`) executed locally with Transformers.js and WebAssembly. Weights download once (~120 MB) and are cached by the browser; inference runs offline.
+- **On-device classifier (optional)** — a RoBERTa detector (`onnx-community/roberta-base-openai-detector-ONNX`) executed locally with Transformers.js and WebAssembly. Weights download once (~120 MB) and are cached by the browser; inference runs offline.
 - **Plagiarism check** — paste any number of reference documents. 5-word shingle matching reports word-level coverage, per-document overlap, highlighted copied passages and sentence-level fuzzy matches.
 - **Web phrase check** — extracts distinctive phrases and opens quoted searches (Google / Bing / DuckDuckGo), or checks them automatically against a **SearXNG instance you host**.
 - **Minimal UI**, dark and light themes, no accounts, no analytics, no build step.
@@ -112,7 +112,7 @@ The optional model scores the text in ~900-character chunks and averages the per
 - AI detection is probabilistic. Style-based detectors produce false positives (formal, academic, translated writing) and false negatives (edited AI text). **Never use a score as sole evidence of authorship.**
 - Plagiarism matching only covers the references you paste. It finds shared word sequences; paraphrasing with changed vocabulary will not be caught.
 - The web check sends the quoted phrase to the search engine you choose. Use a self-hosted SearXNG instance for sensitive text.
-- The model's raw labels (`LABEL_0` / `LABEL_1`) are mapped by default with `LABEL_0` treated as AI-generated; use **Swap labels** if your model output is reversed.
+- The classifier outputs `Fake` (AI-generated) and `Real` (human-written); the UI treats `Fake` as the AI probability. Models that expose only `LABEL_0` / `LABEL_1` fall back to `LABEL_0` = AI, with a **Swap labels** button if that is reversed.
 
 ## Tech
 

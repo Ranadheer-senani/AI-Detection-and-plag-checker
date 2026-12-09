@@ -290,7 +290,7 @@
       <div id="modelOut" style="margin-top:14px"></div>
       <details>
         <summary>Offline use &amp; troubleshooting</summary>
-        <p>After the first successful load the browser caches the model files, so later runs work without a connection. If your network blocks the CDN, you can host the model yourself: download the ONNX files from <span class="mono">huggingface.co/Xenova/roberta-base-openai-detector</span> and serve them from a local web server, then edit <span class="mono">MODEL_ID</span> in this file to that URL.</p>
+        <p>After the first successful load the browser caches the model files, so later runs work without a connection. If your network blocks the CDN, you can host the model yourself: download the ONNX files from <span class="mono">huggingface.co/onnx-community/roberta-base-openai-detector-ONNX</span> and serve them from a local web server, then edit <span class="mono">MODEL_ID</span> in this file to that URL.</p>
         <p>Detector models are imperfect: they flag polished human writing and miss edited AI text. Treat the score as one weak signal among several.</p>
       </details>
     </div>
@@ -1091,7 +1091,7 @@ function exportReport() {
 /* ------------------------------------------------------------------ */
 /* On-device model                                                    */
 /* ------------------------------------------------------------------ */
-const MODEL_ID = 'Xenova/roberta-base-openai-detector';
+const MODEL_ID = 'onnx-community/roberta-base-openai-detector-ONNX';
 const state = { ai: null, plag: null, model: null, classifier: null, loading: null, swap: false };
 
 function normalizeOutputs(res) {
@@ -1253,11 +1253,15 @@ function renderModel() {
   const col = pct >= 65 ? 'var(--bad)' : pct >= 35 ? 'var(--warn)' : 'var(--good)';
   const first = m.chunks[0] && m.chunks[0].outputs ? m.chunks[0].outputs : [];
   const raw = first.map((o) => `${esc(o.label)} ${(o.score * 100).toFixed(1)}%`).join(' · ');
-  const mapNote = first.some((o) => /label[_ ]?0|label[_ ]?1/i.test(String(o.label)))
-    ? `Interpreting ${state.swap ? 'LABEL_1' : 'LABEL_0'} as AI-generated${state.swap ? ' (swapped)' : ''}.`
-    : 'Labels interpreted from the model output.';
+  const generic = first.some((o) => /^label[_ ]?\d+$/i.test(String(o.label)));
+  const fakeReal = first.some((o) => /fake/i.test(String(o.label))) && first.some((o) => /real|human/i.test(String(o.label)));
+  const mapNote = fakeReal
+    ? 'Labels: Fake = AI-generated, Real = human-written.'
+    : generic
+      ? `Interpreting ${state.swap ? 'LABEL_1' : 'LABEL_0'} as AI-generated${state.swap ? ' (swapped)' : ''}.`
+      : 'Labels interpreted from the model output.';
 
-  $('#modelSwap').classList.remove('hide');
+  $('#modelSwap').classList.toggle('hide', !generic);
   $('#modelOut').innerHTML = `
     <div class="result-head" style="gap:16px">
       <div class="gauge" style="width:112px;height:112px">
